@@ -13,6 +13,15 @@ endif()
 
 include(CTest)
 
+if(APPLE)
+    # Xcode 13's libc++ (the newest on macOS 11) does not include standard
+    # headers transitively the way newer releases do. Pinned dependencies rely
+    # on that, so pre-include them for every C++ and Objective-C++ source.
+    # This must precede every add_subdirectory() and target in this file.
+    add_compile_options(
+        "$<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-include${CMAKE_SOURCE_DIR}/include/tetrisphere/macos_libcxx_prelude.h>")
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -720,8 +729,6 @@ if(MICROCODE_LIVE_ENABLED)
         # RT64 renders through Metal on macOS and receives the NSWindow and
         # CAMetalLayer from the host SDL window.
         set(RT64_SDL_WINDOW_VULKAN OFF CACHE BOOL "Use the host SDL Vulkan window" FORCE)
-        add_compile_options(
-            "$<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-include${CMAKE_SOURCE_DIR}/include/tetrisphere/macos_libcxx_prelude.h>")
     else()
         set(RT64_SDL_WINDOW_VULKAN ON CACHE BOOL "Use the host SDL Vulkan window" FORCE)
         set(NFD_PORTAL ON CACHE BOOL "Use xdg-desktop-portal without GTK headers" FORCE)
