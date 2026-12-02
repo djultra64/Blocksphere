@@ -801,6 +801,11 @@ if(MICROCODE_LIVE_ENABLED)
             "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64/SDL2.lib"
             "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64/SDL2main.lib")
     else()
+        if(APPLE)
+            # RT64 finds SDL2 in its own directory scope; repeat the lookup so
+            # SDL2_INCLUDE_DIRS and the SDL2::SDL2 target exist here as well.
+            find_package(SDL2 REQUIRED)
+        endif()
         set(TETRISPHERE_SDL_INCLUDE_DIRS ${SDL2_INCLUDE_DIRS})
         set(TETRISPHERE_SDL_LIBRARIES ${SDL2_LIBRARIES})
     endif()
