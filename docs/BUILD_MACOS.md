@@ -170,6 +170,16 @@ F11 or Alt+Enter toggles fullscreen. Run with `--help` for other options.
 
 ## Reporting problems
 
+If the game crashes while running, run it inside the debugger to get the
+location of the crash:
+
+```bash
+lldb -o run -- .local/m1/build-macos/tetrisphere-m1 .local/m0/tetrisphere-us.z64
+```
+
+When it stops, type `bt` and press Return, then report the output. Type
+`quit` to exit.
+
 When a step fails, copy the **first** error from the output (not only the
 last lines) and report it with the step number. Remove your user name and
 private paths from the text, and never attach the ROM, generated code, saves

@@ -749,11 +749,14 @@ if(MICROCODE_LIVE_ENABLED)
         # 1. plume enables argument-buffer Tier 2 whenever the GPU reports it,
         #    but that path calls gpuResourceID, which exists only on macOS 13+.
         # 2. Timestamp query results are read with NSData mutableBytes.
+        # 3. Partial clears bind their own pipeline and depth state, then
+        #    restore the state cache, so the next draw skips rebinding its
+        #    pipeline and depth state and renders without depth testing.
         set(PLUME_METAL_ORIGINAL "${RT64_ROOT}/src/contrib/plume/plume_metal.cpp")
         set(PLUME_METAL_PATCHED "${CMAKE_BINARY_DIR}/plume-macos/plume_metal.cpp")
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PLUME_METAL_ORIGINAL}")
         file(READ "${PLUME_METAL_ORIGINAL}" PLUME_METAL_SOURCE)
-        # Each OLD text must occur exactly once in the pinned source.
+        # Each OLD text must occur in the pinned source; all copies are replaced.
         set(PLUME_PATCH_OLD_1
             "useArgumentBuffersTier2 = mtl->argumentBuffersSupport() == MTL::ArgumentBuffersTier2;")
         set(PLUME_PATCH_NEW_1
@@ -765,7 +768,13 @@ if(MICROCODE_LIVE_ENABLED)
             "std::memcpy(results.data(), data->mutableBytes(), results.size() * sizeof(uint64_t));")
         set(PLUME_PATCH_NEW_2
             "std::fill(results.begin(), results.end(), 0); if (data != nullptr) { const CFDataRef cfData = reinterpret_cast<CFDataRef>(data); const size_t available = size_t(CFDataGetLength(cfData)); std::memcpy(results.data(), CFDataGetBytePtr(cfData), std::min(available, results.size() * sizeof(uint64_t))); }")
-        foreach(PLUME_PATCH_INDEX 1 2)
+        # After a partial clear, forget what the encoder had bound so the next
+        # draw binds its own pipeline, depth state, viewport and scissor again.
+        set(PLUME_PATCH_OLD_3
+            "stateCache = previousCache;")
+        set(PLUME_PATCH_NEW_3
+            "stateCache = previousCache; stateCache.lastPipelineState = nullptr; stateCache.lastDepthStencilState = nullptr; stateCache.lastCullMode = MTL::CullModeNone; stateCache.lastDepthBias = 0.0f; stateCache.lastDepthBiasClamp = 0.0f; stateCache.lastSlopeScaledDepthBias = 0.0f; stateCache.lastViewports.clear(); stateCache.lastScissors.clear();")
+        foreach(PLUME_PATCH_INDEX 1 2 3)
             string(FIND "${PLUME_METAL_SOURCE}" "${PLUME_PATCH_OLD_${PLUME_PATCH_INDEX}}" PLUME_PATCH_AT)
             if(PLUME_PATCH_AT EQUAL -1)
                 message(FATAL_ERROR "plume_metal.cpp no longer matches macOS compatibility patch ${PLUME_PATCH_INDEX}")
