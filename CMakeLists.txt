@@ -781,7 +781,33 @@ if(MICROCODE_LIVE_ENABLED)
             "state.cullMode = mapCullMode(desc.cullMode);")
         set(PLUME_PATCH_NEW_4
             "state.depthBiasConstantFactor = 0.0f; state.depthBiasClamp = 0.0f; state.depthBiasSlopeFactor = 0.0f; state.dynamicDepthBiasEnabled = false; state.cullMode = mapCullMode(desc.cullMode);")
-        foreach(PLUME_PATCH_INDEX 1 2 3 4)
+        # 5-10. Optional depth diagnostics (include/tetrisphere/plume_depth_debug.h),
+        # printed only when the PLUME_DEBUG_DEPTH environment variable is set.
+        set(PLUME_PATCH_OLD_5
+            "state.stencilReference = desc.stencilEnabled ? desc.stencilReference : 0;")
+        set(PLUME_PATCH_NEW_5
+            "state.stencilReference = desc.stencilEnabled ? desc.stencilReference : 0; PLUME_DEPTH_DEBUG_PIPELINE()")
+        set(PLUME_PATCH_OLD_6
+            "activeRenderEncoder = mtl->renderCommandEncoder(renderDescriptor);")
+        set(PLUME_PATCH_NEW_6
+            "PLUME_DEPTH_DEBUG_ENCODER() activeRenderEncoder = mtl->renderCommandEncoder(renderDescriptor);")
+        set(PLUME_PATCH_OLD_7
+            "activeRenderEncoder->setDepthBias(newDepthBias, newSlopeScale, newClamp);")
+        set(PLUME_PATCH_NEW_7
+            "PLUME_DEPTH_DEBUG_BIAS() activeRenderEncoder->setDepthBias(newDepthBias, newSlopeScale, newClamp);")
+        set(PLUME_PATCH_OLD_8
+            "activeRenderEncoder->setViewports(viewportVector.data(), viewportVector.size());")
+        set(PLUME_PATCH_NEW_8
+            "PLUME_DEPTH_DEBUG_VIEWPORT() activeRenderEncoder->setViewports(viewportVector.data(), viewportVector.size());")
+        set(PLUME_PATCH_OLD_9
+            "activeRenderEncoder->setDepthStencilState(activeRenderState->depthStencilState);")
+        set(PLUME_PATCH_NEW_9
+            "PLUME_DEPTH_DEBUG_BIND() activeRenderEncoder->setDepthStencilState(activeRenderState->depthStencilState);")
+        set(PLUME_PATCH_OLD_10
+            "activeRenderEncoder->drawIndexedPrimitives(currentPrimitiveType,")
+        set(PLUME_PATCH_NEW_10
+            "PLUME_DEPTH_DEBUG_DRAW() activeRenderEncoder->drawIndexedPrimitives(currentPrimitiveType,")
+        foreach(PLUME_PATCH_INDEX 1 2 3 4 5 6 7 8 9 10)
             string(FIND "${PLUME_METAL_SOURCE}" "${PLUME_PATCH_OLD_${PLUME_PATCH_INDEX}}" PLUME_PATCH_AT)
             if(PLUME_PATCH_AT EQUAL -1)
                 message(FATAL_ERROR "plume_metal.cpp no longer matches macOS compatibility patch ${PLUME_PATCH_INDEX}")
@@ -789,7 +815,7 @@ if(MICROCODE_LIVE_ENABLED)
             string(REPLACE "${PLUME_PATCH_OLD_${PLUME_PATCH_INDEX}}" "${PLUME_PATCH_NEW_${PLUME_PATCH_INDEX}}"
                 PLUME_METAL_SOURCE "${PLUME_METAL_SOURCE}")
         endforeach()
-        set(PLUME_METAL_SOURCE "#include <CoreFoundation/CoreFoundation.h>\n#include <algorithm>\n${PLUME_METAL_SOURCE}")
+        set(PLUME_METAL_SOURCE "#include <CoreFoundation/CoreFoundation.h>\n#include <algorithm>\n#include <tetrisphere/plume_depth_debug.h>\n${PLUME_METAL_SOURCE}")
         # Write via a staging file so the copy (and plume) only rebuilds on change.
         file(WRITE "${PLUME_METAL_PATCHED}.staging" "${PLUME_METAL_SOURCE}")
         configure_file("${PLUME_METAL_PATCHED}.staging" "${PLUME_METAL_PATCHED}" COPYONLY)
@@ -802,7 +828,7 @@ if(MICROCODE_LIVE_ENABLED)
             message(FATAL_ERROR "Could not substitute the patched plume_metal.cpp")
         endif()
         set_property(TARGET plume PROPERTY SOURCES "${PLUME_SOURCES_LIST}")
-        target_include_directories(plume PRIVATE "${RT64_ROOT}/src/contrib/plume")
+        target_include_directories(plume PRIVATE "${RT64_ROOT}/src/contrib/plume" "${CMAKE_SOURCE_DIR}/include")
     endif()
     add_executable(controls_sprite_compile tools/build/controls_sprite_compile.cpp)
     target_include_directories(controls_sprite_compile PRIVATE "${RT64_ROOT}/src/contrib/stb")
