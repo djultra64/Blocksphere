@@ -29,8 +29,10 @@
 
 #include <SDL.h>
 #ifdef __APPLE__
+#include <CoreFoundation/CoreFoundation.h>
 #include <SDL_metal.h>
 #include <SDL_syswm.h>
+#include <thread>
 #else
 #include <SDL_vulkan.h>
 #endif
@@ -604,7 +606,23 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
     }
     ultramodern::renderer::WindowHandle native_window{
         window_info.info.cocoa.window, SDL_Metal_GetLayer(metal_view)};
-    ultramodern::preinit(rdram, native_window);
+    // ultramodern::preinit blocks until the graphics thread has created the
+    // RT64 device. RT64's Metal backend reads the NSWindow's size and refresh
+    // rate with dispatch_sync on the main queue during that setup, so blocking
+    // the main thread here deadlocks. Run preinit on a helper thread while the
+    // main thread keeps its run loop (and thus the main queue) serviced.
+    std::atomic_bool preinit_done{false};
+    std::thread preinit_thread([&] {
+        ultramodern::preinit(rdram, native_window);
+        preinit_done.store(true);
+    });
+    while (!preinit_done.load()) {
+        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, true);
+    }
+    preinit_thread.join();
+    // preinit marks its calling thread as the game's entrypoint thread; the
+    // game entrypoint itself still runs on this (main) thread.
+    ultramodern::set_entrypoint_thread();
 #else
     ultramodern::preinit(rdram, window);
 #endif

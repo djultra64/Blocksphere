@@ -964,6 +964,9 @@ if(MICROCODE_LIVE_ENABLED)
     target_link_libraries(tetrisphere-m1 PRIVATE ultramodern rt64
                           tetrisphere_miniz
                           ${TETRISPHERE_SDL_LIBRARIES})
+    if(APPLE)
+        target_link_libraries(tetrisphere-m1 PRIVATE "-framework CoreFoundation")
+    endif()
     add_executable(audio_output_test tests/audio_output_test.cpp
         src/platform/audio_output.cpp)
     if(NOT WIN32 AND NOT APPLE)
