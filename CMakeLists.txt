@@ -744,24 +744,36 @@ if(MICROCODE_LIVE_ENABLED)
     set(BUILD_TESTING OFF)
     add_subdirectory("${RT64_ROOT}" "${CMAKE_BINARY_DIR}/rt64" EXCLUDE_FROM_ALL)
     if(APPLE)
-        # plume enables Metal argument-buffer Tier 2 whenever the GPU reports it,
-        # but that path calls MTLResource/MTLSamplerState gpuResourceID, which
-        # exists only on macOS 13+. On older macOS (e.g. Big Sur with Intel GPUs)
-        # it throws "unrecognized selector". Compile a copy that also requires
-        # macOS 13, keeping the pinned RT64 checkout unmodified.
+        # Compile a patched copy of plume's Metal backend for older macOS,
+        # keeping the pinned RT64 checkout unmodified:
+        # 1. plume enables argument-buffer Tier 2 whenever the GPU reports it,
+        #    but that path calls gpuResourceID, which exists only on macOS 13+.
+        # 2. Timestamp query results are read with NSData mutableBytes.
         set(PLUME_METAL_ORIGINAL "${RT64_ROOT}/src/contrib/plume/plume_metal.cpp")
         set(PLUME_METAL_PATCHED "${CMAKE_BINARY_DIR}/plume-macos/plume_metal.cpp")
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PLUME_METAL_ORIGINAL}")
         file(READ "${PLUME_METAL_ORIGINAL}" PLUME_METAL_SOURCE)
-        set(PLUME_TIER2_OLD
+        # Each OLD text must occur exactly once in the pinned source.
+        set(PLUME_PATCH_OLD_1
             "useArgumentBuffersTier2 = mtl->argumentBuffersSupport() == MTL::ArgumentBuffersTier2;")
-        set(PLUME_TIER2_NEW
+        set(PLUME_PATCH_NEW_1
             "useArgumentBuffersTier2 = osVersion.majorVersion >= 13 && mtl->argumentBuffersSupport() == MTL::ArgumentBuffersTier2;")
-        string(FIND "${PLUME_METAL_SOURCE}" "${PLUME_TIER2_OLD}" PLUME_TIER2_AT)
-        if(PLUME_TIER2_AT EQUAL -1)
-            message(FATAL_ERROR "plume_metal.cpp no longer matches the macOS 11/12 compatibility patch")
-        endif()
-        string(REPLACE "${PLUME_TIER2_OLD}" "${PLUME_TIER2_NEW}" PLUME_METAL_SOURCE "${PLUME_METAL_SOURCE}")
+        # resolveCounterRange can return an immutable NSData (e.g. on Big Sur),
+        # which has no mutableBytes; read it through CoreFoundation instead and
+        # never copy more than it holds.
+        set(PLUME_PATCH_OLD_2
+            "std::memcpy(results.data(), data->mutableBytes(), results.size() * sizeof(uint64_t));")
+        set(PLUME_PATCH_NEW_2
+            "std::fill(results.begin(), results.end(), 0); if (data != nullptr) { const CFDataRef cfData = reinterpret_cast<CFDataRef>(data); const size_t available = size_t(CFDataGetLength(cfData)); std::memcpy(results.data(), CFDataGetBytePtr(cfData), std::min(available, results.size() * sizeof(uint64_t))); }")
+        foreach(PLUME_PATCH_INDEX 1 2)
+            string(FIND "${PLUME_METAL_SOURCE}" "${PLUME_PATCH_OLD_${PLUME_PATCH_INDEX}}" PLUME_PATCH_AT)
+            if(PLUME_PATCH_AT EQUAL -1)
+                message(FATAL_ERROR "plume_metal.cpp no longer matches macOS compatibility patch ${PLUME_PATCH_INDEX}")
+            endif()
+            string(REPLACE "${PLUME_PATCH_OLD_${PLUME_PATCH_INDEX}}" "${PLUME_PATCH_NEW_${PLUME_PATCH_INDEX}}"
+                PLUME_METAL_SOURCE "${PLUME_METAL_SOURCE}")
+        endforeach()
+        set(PLUME_METAL_SOURCE "#include <CoreFoundation/CoreFoundation.h>\n#include <algorithm>\n${PLUME_METAL_SOURCE}")
         # Write via a staging file so the copy (and plume) only rebuilds on change.
         file(WRITE "${PLUME_METAL_PATCHED}.staging" "${PLUME_METAL_SOURCE}")
         configure_file("${PLUME_METAL_PATCHED}.staging" "${PLUME_METAL_PATCHED}" COPYONLY)
