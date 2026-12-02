@@ -68,3 +68,10 @@ static bool plumeDepthDebugLine() {
     if (plumeDepthDebugLine()) {                                                                             \
         std::fprintf(stderr, "plume_depth draw pipeline=%p\n", (void *)activeRenderState->renderPipelineState); \
     }
+
+// Experiment: PLUME_FORCE_DEPTH_CLIP makes every pipeline use depth clipping
+// instead of depth clamping, to test whether depth clamp misbehaves on a GPU.
+static bool plumeForceDepthClip() {
+    static const bool enabled = std::getenv("PLUME_FORCE_DEPTH_CLIP") != nullptr;
+    return enabled;
+}
