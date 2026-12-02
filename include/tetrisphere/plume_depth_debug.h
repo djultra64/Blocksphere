@@ -198,3 +198,33 @@ static int plumeDepthReadbackTaken = 0;
             });                                                                                              \
         }                                                                                                    \
     }
+
+// True when a resource is (or is the parent of) one of the current render
+// pass's attachments. plume declares every descriptor-set resource with
+// useResource when a render pass ends; doing that for the pass's own depth
+// attachment appears to make some drivers (Intel on macOS 11) discard the
+// pass's depth writes. Attachments are resident for the pass anyway.
+static bool plumeTextureMatches(const MTL::Texture *texture, const void *resource) {
+    if (texture == nullptr) return false;
+    if ((const void *)texture == resource) return true;
+    const MTL::Texture *parent = texture->parentTexture();
+    return (parent != nullptr) && ((const void *)parent == resource);
+}
+
+static int plumeAttachmentUseSkips = 0;
+
+#define PLUME_SKIP_ATTACHMENT_USE(RESOURCE)                                                                  \
+    if ((targetFramebuffer != nullptr) && (std::getenv("PLUME_KEEP_ATTACHMENT_USE") == nullptr)) {           \
+        bool dbgIsAttachment = (targetFramebuffer->depthAttachment.format != RenderFormat::UNKNOWN) &&       \
+            plumeTextureMatches(targetFramebuffer->depthAttachment.getTexture(), (const void *)(RESOURCE));  \
+        for (const auto &dbgColor : targetFramebuffer->colorAttachments) {                                   \
+            dbgIsAttachment = dbgIsAttachment ||                                                             \
+                plumeTextureMatches(dbgColor.getTexture(), (const void *)(RESOURCE));                        \
+        }                                                                                                    \
+        if (dbgIsAttachment) {                                                                               \
+            if (plumeDepthDebug() && (plumeAttachmentUseSkips++ < 20)) {                                     \
+                std::fprintf(stderr, "plume_depth skipped useResource on a render-pass attachment\n");      \
+            }                                                                                                \
+            continue;                                                                                        \
+        }                                                                                                    \
+    }
