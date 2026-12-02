@@ -817,7 +817,11 @@ if(MICROCODE_LIVE_ENABLED)
             "activeRenderEncoder->endEncoding();")
         set(PLUME_PATCH_NEW_12
             "activeRenderEncoder->endEncoding(); PLUME_DEPTH_DEBUG_READBACK()")
-        foreach(PLUME_PATCH_INDEX 1 2 3 4 5 6 7 8 9 10 11 12)
+        set(PLUME_PATCH_OLD_13
+            "activeRenderEncoder->drawPrimitives(activeRenderState->primitiveType,")
+        set(PLUME_PATCH_NEW_13
+            "PLUME_DEPTH_DEBUG_DRAW() activeRenderEncoder->drawPrimitives(activeRenderState->primitiveType,")
+        foreach(PLUME_PATCH_INDEX 1 2 3 4 5 6 7 8 9 10 11 12 13)
             string(FIND "${PLUME_METAL_SOURCE}" "${PLUME_PATCH_OLD_${PLUME_PATCH_INDEX}}" PLUME_PATCH_AT)
             if(PLUME_PATCH_AT EQUAL -1)
                 message(FATAL_ERROR "plume_metal.cpp no longer matches macOS compatibility patch ${PLUME_PATCH_INDEX}")
