@@ -821,7 +821,12 @@ if(MICROCODE_LIVE_ENABLED)
             "activeRenderEncoder->drawPrimitives(activeRenderState->primitiveType,")
         set(PLUME_PATCH_NEW_13
             "PLUME_DEPTH_DEBUG_DRAW() activeRenderEncoder->drawPrimitives(activeRenderState->primitiveType,")
-        foreach(PLUME_PATCH_INDEX 1 2 3 4 5 6 7 8 9 10 11 12 13)
+        # 14. Optional experiment: PLUME_DEPTH_ALWAYS makes depth tests always pass.
+        set(PLUME_PATCH_OLD_14
+            "depthStencilDescriptor->setDepthCompareFunction(desc.depthEnabled ? mapCompareFunction(desc.depthFunction) : MTL::CompareFunctionAlways);")
+        set(PLUME_PATCH_NEW_14
+            "depthStencilDescriptor->setDepthCompareFunction((desc.depthEnabled && !plumeDepthAlways()) ? mapCompareFunction(desc.depthFunction) : MTL::CompareFunctionAlways);")
+        foreach(PLUME_PATCH_INDEX 1 2 3 4 5 6 7 8 9 10 11 12 13 14)
             string(FIND "${PLUME_METAL_SOURCE}" "${PLUME_PATCH_OLD_${PLUME_PATCH_INDEX}}" PLUME_PATCH_AT)
             if(PLUME_PATCH_AT EQUAL -1)
                 message(FATAL_ERROR "plume_metal.cpp no longer matches macOS compatibility patch ${PLUME_PATCH_INDEX}")

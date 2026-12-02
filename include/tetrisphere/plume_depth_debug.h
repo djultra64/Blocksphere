@@ -21,12 +21,24 @@ static bool plumeDepthDebugLine() {
 }
 
 #include <mutex>
+#include <string>
 #include <unordered_map>
 
 static std::mutex plumeDepthPipelineMutex;
 static std::unordered_map<const void *, int> plumeDepthPipelineFlags;
 static thread_local int plumeDepthEncoderDraws = 0;
 static thread_local int plumeDepthEncoderWriteDraws = 0;
+// One letter per draw in the current pass: n = no depth, c = compare only,
+// w = write only, b = compare and write (plus the comparison function digit
+// after c/b). Capped to keep log lines short.
+static thread_local std::string plumeDepthEncoderDrawKinds;
+
+// Experiment: PLUME_DEPTH_ALWAYS makes depth-tested pipelines pass the depth
+// test unconditionally (still writing depth), to see what depth draws produce.
+static bool plumeDepthAlways() {
+    static const bool enabled = std::getenv("PLUME_DEPTH_ALWAYS") != nullptr;
+    return enabled;
+}
 
 static int plumeDepthFlagsFor(const void *pipeline) {
     std::lock_guard<std::mutex> lock(plumeDepthPipelineMutex);
@@ -40,7 +52,7 @@ static int plumeDepthFlagsFor(const void *pipeline) {
             std::lock_guard<std::mutex> dbgLock(plumeDepthPipelineMutex);                                    \
             plumeDepthPipelineFlags[(const void *)state.renderPipelineState] =                               \
                 (desc.depthEnabled ? 1 : 0) | (desc.depthWriteEnabled ? 2 : 0) |                              \
-                ((desc.depthTargetFormat != RenderFormat::UNKNOWN) ? 4 : 0);                                 \
+                ((desc.depthTargetFormat != RenderFormat::UNKNOWN) ? 4 : 0) | (int(desc.depthFunction) << 8); \
         }                                                                                                    \
         std::fprintf(stderr,                                                                                 \
             "plume_depth pipeline=%p format=%d enabled=%d func=%d write=%d clip=%d cull=%d dynbias=%d "      \
@@ -54,6 +66,7 @@ static int plumeDepthFlagsFor(const void *pipeline) {
 #define PLUME_DEPTH_DEBUG_ENCODER()                                                                          \
     plumeDepthEncoderDraws = 0;                                                                              \
     plumeDepthEncoderWriteDraws = 0;                                                                         \
+    plumeDepthEncoderDrawKinds.clear();                                                                      \
     if (plumeDepthDebugLine()) {                                                                             \
         MTL::Texture *dbgColor = targetFramebuffer->colorAttachments.empty()                                 \
             ? nullptr : targetFramebuffer->colorAttachments[0].getTexture();                                 \
@@ -91,6 +104,12 @@ static int plumeDepthFlagsFor(const void *pipeline) {
         plumeDepthEncoderDraws++;                                                                            \
         const int dbgFlags = plumeDepthFlagsFor((const void *)activeRenderState->renderPipelineState);       \
         if ((dbgFlags & 6) == 6) { plumeDepthEncoderWriteDraws++; }                                          \
+        if (plumeDepthEncoderDrawKinds.size() < 120) {                                                       \
+            const bool dbgCmp = (dbgFlags & 5) == 5;                                                         \
+            const bool dbgWrite = (dbgFlags & 6) == 6;                                                       \
+            plumeDepthEncoderDrawKinds += dbgCmp ? (dbgWrite ? 'b' : 'c') : (dbgWrite ? 'w' : 'n');          \
+            if (dbgCmp) { plumeDepthEncoderDrawKinds += char('0' + ((dbgFlags >> 8) & 0xF)); }               \
+        }                                                                                                    \
     }
 
 // Experiment: PLUME_FORCE_DEPTH_CLIP makes every pipeline use depth clipping
@@ -117,6 +136,7 @@ static int plumeDepthReadbackTaken = 0;
         MTL::Texture *dbgDepth = targetFramebuffer->depthAttachment.getTexture();                            \
         const int dbgDraws = plumeDepthEncoderDraws;                                                         \
         const int dbgWriteDraws = plumeDepthEncoderWriteDraws;                                               \
+        const std::string dbgKinds = plumeDepthEncoderDrawKinds;                                             \
         if ((dbgDepth != nullptr) && (dbgDepth->sampleCount() == 1) && (dbgWriteDraws > 0) &&                \
             ((plumeDepthReadbackSeen++ % 4) == 3)) {                                                         \
             const int sampleIndex = plumeDepthReadbackTaken++;                                               \
@@ -128,7 +148,7 @@ static int plumeDepthReadbackTaken = 0;
             dbgBlit->copyFromTexture(dbgDepth, 0, 0, MTL::Origin(0, 0, 0), MTL::Size(dbgWidth, dbgHeight, 1), \
                 dbgBuffer, 0, dbgWidth * sizeof(float), dbgWidth * dbgHeight * sizeof(float));              \
             dbgBlit->endEncoding();                                                                          \
-            mtl->addCompletedHandler([dbgBuffer, dbgWidth, dbgHeight, sampleIndex, dbgDraws, dbgWriteDraws](MTL::CommandBuffer *) { \
+            mtl->addCompletedHandler([dbgBuffer, dbgWidth, dbgHeight, sampleIndex, dbgDraws, dbgWriteDraws, dbgKinds](MTL::CommandBuffer *) { \
                 const float *values = static_cast<const float *>(dbgBuffer->contents());                    \
                 const size_t count = size_t(dbgWidth) * size_t(dbgHeight);                                   \
                 std::vector<float> written;                                                                  \
@@ -149,9 +169,9 @@ static int plumeDepthReadbackTaken = 0;
                 }                                                                                            \
                 std::fprintf(stderr, "plume_depth readback sample=%d draws=%d depthwritedraws=%d "           \
                     "size=%ux%u cleared=%zu written=%zu "                                                    \
-                    "zero=%zu min=%.6f max=%.6f distinct=%zu center=%.6f\n", sampleIndex, dbgDraws, dbgWriteDraws, \
+                    "zero=%zu min=%.6f max=%.6f distinct=%zu center=%.6f kinds=%s\n", sampleIndex, dbgDraws, dbgWriteDraws, \
                     unsigned(dbgWidth), unsigned(dbgHeight), ones, count - ones, zeros, double(minValue),    \
-                    double(maxValue), distinct, double(values[(dbgHeight / 2) * dbgWidth + dbgWidth / 2])); \
+                    double(maxValue), distinct, double(values[(dbgHeight / 2) * dbgWidth + dbgWidth / 2]), dbgKinds.c_str()); \
                 dbgBuffer->release();                                                                        \
             });                                                                                              \
         }                                                                                                    \
