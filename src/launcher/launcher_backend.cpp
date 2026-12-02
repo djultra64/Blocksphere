@@ -216,6 +216,11 @@ bool native_executable(const fs::path& path) {
     if (!file) return false;
 #ifdef _WIN32
     return magic[0] == 'M' && magic[1] == 'Z';
+#elif defined(__APPLE__)
+    // 64-bit Mach-O (little-endian) or a universal binary.
+    const bool mach_o = magic == std::array<unsigned char, 4>{0xcf, 0xfa, 0xed, 0xfe} ||
+                        magic == std::array<unsigned char, 4>{0xca, 0xfe, 0xba, 0xbe};
+    return mach_o && access(path.c_str(), X_OK) == 0;
 #else
     return magic == std::array<unsigned char, 4>{0x7f, 'E', 'L', 'F'} && access(path.c_str(), X_OK) == 0;
 #endif
@@ -534,6 +539,10 @@ ProjectProfile project_profile() {
         "licenses/DXC-1.8.2505.1-LICENSE-MS.txt", "licenses/JSON-3.12.0-LICENSE.MIT",
         "licenses/SDL2-2.26.3-LICENSE.txt", "licenses/SDL2-2.32.0-LICENSE.txt",
     };
+#elif defined(__APPLE__)
+    profile.executable = "tetrisphere";
+    profile.required_files = {"blocksphere-launcher", "lib/SDL2.framework/Versions/A/SDL2"};
+    profile.optional_files = {"tetrisphere-config"};
 #else
     profile.executable = "tetrisphere";
     profile.required_files = {"blocksphere-launcher", "lib/libSDL2-2.0.so.0"};
@@ -560,6 +569,9 @@ ProjectProfile project_profile() {
 fs::path default_preferences_path() {
 #ifdef _WIN32
     auto root = environment_path("LOCALAPPDATA");
+#elif defined(__APPLE__)
+    auto root = environment_path("HOME");
+    if (!root.empty()) root /= "Library/Application Support";
 #else
     auto root = environment_path("XDG_CONFIG_HOME");
     if (!root.is_absolute()) {
@@ -773,6 +785,10 @@ std::vector<SteamLocation> steam_locations() {
     }
 #else
     const auto home = environment_path("HOME");
+#ifdef __APPLE__
+    if (home.is_absolute())
+        candidates.push_back({home / "Library/Application Support/Steam", SteamInstallation::Native});
+#endif
     if (home.is_absolute()) {
         candidates.push_back({home / ".local/share/Steam", SteamInstallation::Native});
         candidates.push_back({home / ".steam/steam", SteamInstallation::Native});

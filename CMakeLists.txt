@@ -3,7 +3,8 @@ project(tetrisphere_m1 VERSION 1.2.1 LANGUAGES C CXX)
 
 # Packaged Linux executables use only an origin-relative runtime path.
 # Suppress CMake's automatic build-tree paths for every other target.
-if(UNIX AND NOT APPLE)
+if(UNIX)
+    # On macOS the executables find SDL2.framework through @executable_path/lib.
     set(CMAKE_SKIP_RPATH FALSE)
     set(CMAKE_SKIP_BUILD_RPATH TRUE)
 else()
@@ -649,27 +650,40 @@ add_test(NAME rt64_m6_inspector_patch
     COMMAND "${Python3_EXECUTABLE}" -m unittest tests.test_rt64_m6_inspector_patch)
 set_tests_properties(rt64_m6_inspector_patch PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
 
-set(MICROCODE_LIVE_INPUTS
-    TETRISPHERE_RSP_RECOMP_SOURCE
+# The game needs only the RSPRecomp output for the audio microcode. The three
+# emulator captures feed the optional microcode_live diagnostic test.
+set(MICROCODE_CAPTURE_INPUTS
     TETRISPHERE_GRAPHICS_SNAPSHOT
     TETRISPHERE_GRAPHICS_COMMANDS
     TETRISPHERE_AUDIO_SNAPSHOT)
-set(MICROCODE_LIVE_ENABLED TRUE)
-set(MICROCODE_LIVE_INPUT_COUNT 0)
-foreach(INPUT_NAME IN LISTS MICROCODE_LIVE_INPUTS)
+set(MICROCODE_LIVE_ENABLED FALSE)
+if(NOT "${TETRISPHERE_RSP_RECOMP_SOURCE}" STREQUAL "")
+    if(NOT EXISTS "${TETRISPHERE_RSP_RECOMP_SOURCE}")
+        message(FATAL_ERROR "TETRISPHERE_RSP_RECOMP_SOURCE does not exist: ${TETRISPHERE_RSP_RECOMP_SOURCE}")
+    endif()
+    set(MICROCODE_LIVE_ENABLED TRUE)
+endif()
+set(MICROCODE_CAPTURES_ENABLED TRUE)
+set(MICROCODE_CAPTURE_INPUT_COUNT 0)
+foreach(INPUT_NAME IN LISTS MICROCODE_CAPTURE_INPUTS)
     if("${${INPUT_NAME}}" STREQUAL "")
-        set(MICROCODE_LIVE_ENABLED FALSE)
+        set(MICROCODE_CAPTURES_ENABLED FALSE)
     elseif(NOT EXISTS "${${INPUT_NAME}}")
         message(FATAL_ERROR "${INPUT_NAME} does not exist: ${${INPUT_NAME}}")
     else()
-        math(EXPR MICROCODE_LIVE_INPUT_COUNT "${MICROCODE_LIVE_INPUT_COUNT} + 1")
+        math(EXPR MICROCODE_CAPTURE_INPUT_COUNT "${MICROCODE_CAPTURE_INPUT_COUNT} + 1")
     endif()
 endforeach()
-if(MICROCODE_LIVE_INPUT_COUNT GREATER 0 AND NOT MICROCODE_LIVE_ENABLED)
+if(MICROCODE_CAPTURE_INPUT_COUNT GREATER 0 AND NOT MICROCODE_CAPTURES_ENABLED)
     message(FATAL_ERROR
-        "Live microcode diagnostic requires all four private capture/RSP inputs")
+        "The microcode_live diagnostic requires all three private capture inputs")
+endif()
+if(MICROCODE_CAPTURES_ENABLED AND NOT MICROCODE_LIVE_ENABLED)
+    message(FATAL_ERROR
+        "The microcode_live diagnostic also requires TETRISPHERE_RSP_RECOMP_SOURCE")
 endif()
 if(MICROCODE_LIVE_ENABLED)
+  if(MICROCODE_CAPTURES_ENABLED)
     set(MICROCODE_MANIFEST "${CMAKE_SOURCE_DIR}/config/recomp/microcodes.json")
     set(MICROCODE_RECEIPT "${CMAKE_BINARY_DIR}/microcode-input-verification.json")
     execute_process(
@@ -700,9 +714,16 @@ if(MICROCODE_LIVE_ENABLED)
                 --expected-source-identity "${MICROCODE_SOURCE_ID}"
         COMMENT "Verifying exact private microcode inputs"
         VERBATIM)
+  endif()
     set(RT64_STATIC ON CACHE BOOL "Build locked RT64 statically" FORCE)
-    set(RT64_SDL_WINDOW_VULKAN ON CACHE BOOL "Use the host SDL Vulkan window" FORCE)
-    set(NFD_PORTAL ON CACHE BOOL "Use xdg-desktop-portal without GTK headers" FORCE)
+    if(APPLE)
+        # RT64 renders through Metal on macOS and receives the NSWindow and
+        # CAMetalLayer from the host SDL window.
+        set(RT64_SDL_WINDOW_VULKAN OFF CACHE BOOL "Use the host SDL Vulkan window" FORCE)
+    else()
+        set(RT64_SDL_WINDOW_VULKAN ON CACHE BOOL "Use the host SDL Vulkan window" FORCE)
+        set(NFD_PORTAL ON CACHE BOOL "Use xdg-desktop-portal without GTK headers" FORCE)
+    endif()
     set(TETRISPHERE_SAVED_BUILD_TESTING "${BUILD_TESTING}")
     set(BUILD_TESTING OFF)
     add_subdirectory("${RT64_ROOT}" "${CMAKE_BINARY_DIR}/rt64" EXCLUDE_FROM_ALL)
@@ -783,6 +804,7 @@ if(MICROCODE_LIVE_ENABLED)
             PROPERTY COMPILE_OPTIONS
             "/pathmap:${TETRISPHERE_RSP_SOURCE_DIRECTORY}=generated/rsp")
     endif()
+  if(MICROCODE_CAPTURES_ENABLED)
     add_executable(microcode_live_test
         tests/microcode_contract_test.cpp
         tests/rt64_host_stubs.cpp
@@ -828,6 +850,7 @@ if(MICROCODE_LIVE_ENABLED)
             "${TETRISPHERE_GRAPHICS_COMMANDS}"
             "${TETRISPHERE_AUDIO_SNAPSHOT}")
     set_tests_properties(microcode_live PROPERTIES TIMEOUT 15)
+  endif()
 
     add_executable(tetrisphere-m1
         src/diagnostic/main.cpp
@@ -922,7 +945,7 @@ if(MICROCODE_LIVE_ENABLED)
                           ${TETRISPHERE_SDL_LIBRARIES})
     add_executable(audio_output_test tests/audio_output_test.cpp
         src/platform/audio_output.cpp)
-    if(NOT WIN32)
+    if(NOT WIN32 AND NOT APPLE)
         find_path(TETRISPHERE_AUDIO_SDL_INCLUDE SDL.h
             HINTS "/home/linuxbrew/.linuxbrew/include" PATH_SUFFIXES SDL2)
         find_library(TETRISPHERE_AUDIO_SDL_LIBRARY SDL2
@@ -952,11 +975,14 @@ if(MICROCODE_LIVE_ENABLED)
             BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN/lib")
         set_target_properties(tetrisphere-config PROPERTIES
             BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN/lib")
+    elseif(APPLE)
+        set_target_properties(tetrisphere-m1 tetrisphere-config PROPERTIES
+            BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "@executable_path/lib")
     endif()
     if(WIN32)
         target_link_directories(tetrisphere-config PRIVATE
             "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64")
-    else()
+    elseif(NOT APPLE)
         find_path(TETRISPHERE_CONFIG_SDL_INCLUDE SDL.h
             HINTS "/home/linuxbrew/.linuxbrew/include" PATH_SUFFIXES SDL2)
         find_library(TETRISPHERE_CONFIG_SDL_LIBRARY SDL2
@@ -998,6 +1024,9 @@ if(MICROCODE_LIVE_ENABLED)
         if(MSVC)
             target_compile_options(blocksphere-launcher PRIVATE /utf-8)
         endif()
+    elseif(APPLE)
+        set_target_properties(blocksphere-launcher PROPERTIES
+            BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "@executable_path/lib")
     else()
         set_target_properties(blocksphere-launcher PROPERTIES
             BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN/lib")
@@ -1012,6 +1041,26 @@ if(MICROCODE_LIVE_ENABLED)
             "${CMAKE_SOURCE_DIR}/assets/branding/tetrisphere-official-icon.png"
             "$<TARGET_FILE_DIR:blocksphere-launcher>/launcher-assets/icon.png"
         VERBATIM)
+    if(APPLE)
+        # Bundle the official SDL2.framework next to each executable so the
+        # build folder runs without Homebrew. SDL2_DIR points at the
+        # framework's Resources/CMake directory (see docs/BUILD_MACOS.md).
+        set(TETRISPHERE_SDL2_FRAMEWORK "" CACHE PATH "SDL2.framework to copy beside the macOS executables")
+        if(NOT TETRISPHERE_SDL2_FRAMEWORK AND SDL2_DIR)
+            get_filename_component(TETRISPHERE_SDL2_FRAMEWORK "${SDL2_DIR}/../.." ABSOLUTE)
+        endif()
+        if(NOT EXISTS "${TETRISPHERE_SDL2_FRAMEWORK}/Versions/A/SDL2")
+            message(FATAL_ERROR "Set SDL2_DIR to <SDL2.framework>/Resources/CMake "
+                "or TETRISPHERE_SDL2_FRAMEWORK to the SDL2.framework folder")
+        endif()
+        foreach(TETRISPHERE_MAC_TARGET tetrisphere-m1 tetrisphere-config blocksphere-launcher)
+            add_custom_command(TARGET ${TETRISPHERE_MAC_TARGET} POST_BUILD
+                COMMAND /bin/mkdir -p "$<TARGET_FILE_DIR:${TETRISPHERE_MAC_TARGET}>/lib"
+                COMMAND /usr/bin/rsync -a --delete "${TETRISPHERE_SDL2_FRAMEWORK}/"
+                    "$<TARGET_FILE_DIR:${TETRISPHERE_MAC_TARGET}>/lib/SDL2.framework/"
+                VERBATIM)
+        endforeach()
+    endif()
     add_test(NAME portable_data
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/portable_data_test.py"
                 $<TARGET_FILE:tetrisphere-config> "${CMAKE_CURRENT_BINARY_DIR}")
@@ -1095,8 +1144,10 @@ if(MICROCODE_LIVE_ENABLED)
     add_test(NAME guest_trace_hooks COMMAND guest_trace_hooks_test)
     add_test(NAME rt64_graphics_config COMMAND rt64_graphics_config_test)
     add_test(NAME keyboard_focus_loss COMMAND keyboard_state_test)
-    add_dependencies(tetrisphere-m1 verify_n64modernruntime verify_rt64
-                     verify_microcode_inputs)
+    add_dependencies(tetrisphere-m1 verify_n64modernruntime verify_rt64)
+    if(TARGET verify_microcode_inputs)
+        add_dependencies(tetrisphere-m1 verify_microcode_inputs)
+    endif()
     if(NOT MSVC)
         target_compile_options(tetrisphere-m1 PRIVATE -Wall -Wextra -Wpedantic -msse4.1)
         set_source_files_properties("${TETRISPHERE_RSP_RECOMP_SOURCE}"
@@ -1133,8 +1184,10 @@ if(MICROCODE_LIVE_ENABLED)
     if(WIN32)
         # RT64's Windows target also exports the legacy bare SDL2 library
         # names. Make their pinned vendored directory visible to consumers.
-        target_link_directories(microcode_live_test PRIVATE
-            "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64")
+        if(TARGET microcode_live_test)
+            target_link_directories(microcode_live_test PRIVATE
+                "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64")
+        endif()
         target_link_directories(tetrisphere-m1 PRIVATE
             "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64")
         add_custom_command(TARGET tetrisphere-m1 POST_BUILD

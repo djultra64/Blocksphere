@@ -28,7 +28,12 @@
 #include "xxhash.h"
 
 #include <SDL.h>
+#ifdef __APPLE__
+#include <SDL_metal.h>
+#include <SDL_syswm.h>
+#else
 #include <SDL_vulkan.h>
+#endif
 #ifdef _WIN32
 #include <SDL_syswm.h>
 #endif
@@ -57,6 +62,17 @@ namespace tetrisphere {
 namespace {
 
 SDL_Window* window = nullptr;
+#ifdef __APPLE__
+SDL_MetalView metal_view = nullptr;
+#endif
+
+void get_drawable_size(int* width, int* height) {
+#ifdef __APPLE__
+    SDL_Metal_GetDrawableSize(window, width, height);
+#else
+    SDL_Vulkan_GetDrawableSize(window, width, height);
+#endif
+}
 ControllerPorts controller_ports;
 QaVirtualControllers qa_virtual_controllers;
 bool qa_controllers_active = false;
@@ -122,7 +138,7 @@ bool enter_fullscreen(const char*& kind) {
             SDL_DisplayMode applied{};
             int drawable_width = 0;
             int drawable_height = 0;
-            SDL_Vulkan_GetDrawableSize(window, &drawable_width, &drawable_height);
+            get_drawable_size(&drawable_width, &drawable_height);
             exact_uhd = SDL_GetWindowDisplayIndex(window) == selected_display &&
                 SDL_GetCurrentDisplayMode(selected_display, &applied) == 0 &&
                 applied.w == 3840 && applied.h == 2160 &&
@@ -144,7 +160,7 @@ void report_graphics_surface(const char* fullscreen_kind) {
     int drawable_width = 0;
     int drawable_height = 0;
     SDL_GetWindowSize(window, &actual_window_width, &actual_window_height);
-    SDL_Vulkan_GetDrawableSize(window, &drawable_width, &drawable_height);
+    get_drawable_size(&drawable_width, &drawable_height);
     SDL_DisplayMode active_display{};
     const int display_index = SDL_GetWindowDisplayIndex(window);
     if (display_index >= 0) SDL_GetCurrentDisplayMode(display_index, &active_display);
@@ -453,7 +469,11 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
     window = SDL_CreateWindow("Tetrisphere",
                               SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                               window_width, window_height,
+#ifdef __APPLE__
+                              SDL_WINDOW_METAL | SDL_WINDOW_RESIZABLE |
+#else
                               SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE |
+#endif
                                   SDL_WINDOW_ALLOW_HIGHDPI);
     if (window == nullptr) {
         show_error(SDL_GetError());
@@ -507,6 +527,8 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
     std::fprintf(stdout,
 #ifdef _WIN32
                  "{\"event\":\"native_windows_started\",\"run_id\":\"%s\",\"backend\":\"rt64-vulkan\","
+#elif defined(__APPLE__)
+                 "{\"event\":\"native_macos_started\",\"run_id\":\"%s\",\"backend\":\"rt64-metal\","
 #else
                  "{\"event\":\"native_linux_started\",\"run_id\":\"%s\",\"backend\":\"rt64-vulkan\","
 #endif
@@ -524,7 +546,11 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
         ? ultramodern::renderer::WindowMode::Fullscreen
         : ultramodern::renderer::WindowMode::Windowed;
     graphics.hr_option = ultramodern::renderer::HUDRatioMode::Original;
+#ifdef __APPLE__
+    graphics.api_option = ultramodern::renderer::GraphicsApi::Metal;
+#else
     graphics.api_option = ultramodern::renderer::GraphicsApi::Vulkan;
+#endif
     graphics.ar_option = active_settings.graphics.aspect == GraphicsAspect::Expand16x9
         ? ultramodern::renderer::AspectRatio::Manual
         : ultramodern::renderer::AspectRatio::Original;
@@ -562,6 +588,23 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
     ultramodern::renderer::WindowHandle native_window{
         window_info.info.win.window, GetCurrentThreadId()};
     ultramodern::preinit(rdram, native_window);
+#elif defined(__APPLE__)
+    // RT64's Metal backend draws into the CAMetalLayer of an SDL Metal view
+    // and reads refresh/size information from the owning NSWindow.
+    SDL_SysWMinfo window_info{};
+    SDL_VERSION(&window_info.version);
+    if (SDL_GetWindowWMInfo(window, &window_info) != SDL_TRUE) {
+        show_error(SDL_GetError());
+        std::exit(70);
+    }
+    metal_view = SDL_Metal_CreateView(window);
+    if (metal_view == nullptr) {
+        show_error(SDL_GetError());
+        std::exit(70);
+    }
+    ultramodern::renderer::WindowHandle native_window{
+        window_info.info.cocoa.window, SDL_Metal_GetLayer(metal_view)};
+    ultramodern::preinit(rdram, native_window);
 #else
     ultramodern::preinit(rdram, window);
 #endif
@@ -578,6 +621,10 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
     controller_ports.close();
     qa_virtual_controllers.close();
     audio_output.close();
+#ifdef __APPLE__
+    if (metal_view != nullptr) SDL_Metal_DestroyView(metal_view);
+    metal_view = nullptr;
+#endif
     SDL_DestroyWindow(window);
     SDL_Quit();
     std::exit(0);
