@@ -720,6 +720,8 @@ if(MICROCODE_LIVE_ENABLED)
         # RT64 renders through Metal on macOS and receives the NSWindow and
         # CAMetalLayer from the host SDL window.
         set(RT64_SDL_WINDOW_VULKAN OFF CACHE BOOL "Use the host SDL Vulkan window" FORCE)
+        add_compile_options(
+            "$<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-include${CMAKE_SOURCE_DIR}/include/tetrisphere/macos_libcxx_prelude.h>")
     else()
         set(RT64_SDL_WINDOW_VULKAN ON CACHE BOOL "Use the host SDL Vulkan window" FORCE)
         set(NFD_PORTAL ON CACHE BOOL "Use xdg-desktop-portal without GTK headers" FORCE)
