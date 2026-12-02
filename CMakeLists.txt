@@ -248,7 +248,14 @@ set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES LANGUAGE CXX)
 if(MSVC)
     set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS "/W0")
 else()
-    set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        # Keep Clang from discarding the recompiled functions when the
+        # generated .c files are compiled as C++ (see the header).
+        set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS
+            "-w;-include${CMAKE_SOURCE_DIR}/include/tetrisphere/clang_recomp_func.h")
+    else()
+        set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
+    endif()
 endif()
 
 file(SHA256 "${CMAKE_SOURCE_DIR}/config/recomp/symbols.toml" TETRISPHERE_MAP_ID)
