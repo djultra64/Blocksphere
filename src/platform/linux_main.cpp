@@ -645,7 +645,16 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
 #endif
     SDL_DestroyWindow(window);
     SDL_Quit();
+#ifdef __APPLE__
+    // ultramodern's timer thread is detached and never stops. std::exit runs
+    // static destructors while it still runs, and on macOS it then crashes on
+    // freed timer state. Logs and saves are already flushed and synced, so
+    // flush stdio and end the process without running static destructors.
+    std::fflush(nullptr);
+    std::_Exit(0);
+#else
     std::exit(0);
+#endif
 }
 
 [[noreturn]] void run_linux_event_loop() {
