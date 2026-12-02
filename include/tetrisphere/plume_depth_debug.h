@@ -35,6 +35,13 @@ static thread_local std::string plumeDepthEncoderDrawKinds;
 
 // Experiment: PLUME_DEPTH_ALWAYS makes depth-tested pipelines pass the depth
 // test unconditionally (still writing depth), to see what depth draws produce.
+// Experiment: PLUME_DEPTH_CLEAR_HALF clears depth to 0.5 instead of the
+// requested value, so a readback can tell cleared pixels from written 1.0s.
+static float plumeClearDepth(float requested) {
+    static const bool half = std::getenv("PLUME_DEPTH_CLEAR_HALF") != nullptr;
+    return half ? 0.5f : requested;
+}
+
 static bool plumeDepthAlways() {
     static const bool enabled = std::getenv("PLUME_DEPTH_ALWAYS") != nullptr;
     return enabled;
@@ -154,8 +161,12 @@ static int plumeDepthReadbackTaken = 0;
                 std::vector<float> written;                                                                  \
                 size_t ones = 0;                                                                             \
                 size_t zeros = 0;                                                                            \
+                size_t halves = 0;                                                                           \
+                size_t nans = 0;                                                                             \
                 for (size_t i = 0; i < count; i++) {                                                         \
-                    if (values[i] >= 1.0f) { ones++; }                                                       \
+                    if (values[i] != values[i]) { nans++; }                                                  \
+                    else if (values[i] >= 1.0f) { ones++; }                                                  \
+                    else if (values[i] == 0.5f) { halves++; }                                                \
                     else { if (values[i] <= 0.0f) { zeros++; } written.push_back(values[i]); }               \
                 }                                                                                            \
                 float minValue = 0.0f;                                                                       \
@@ -168,9 +179,9 @@ static int plumeDepthReadbackTaken = 0;
                     distinct = size_t(std::unique(written.begin(), written.end()) - written.begin());        \
                 }                                                                                            \
                 std::fprintf(stderr, "plume_depth readback sample=%d draws=%d depthwritedraws=%d "           \
-                    "size=%ux%u cleared=%zu written=%zu "                                                    \
+                    "size=%ux%u one=%zu half=%zu nan=%zu other=%zu "                                         \
                     "zero=%zu min=%.6f max=%.6f distinct=%zu center=%.6f kinds=%s\n", sampleIndex, dbgDraws, dbgWriteDraws, \
-                    unsigned(dbgWidth), unsigned(dbgHeight), ones, count - ones, zeros, double(minValue),    \
+                    unsigned(dbgWidth), unsigned(dbgHeight), ones, halves, nans, written.size(), zeros, double(minValue), \
                     double(maxValue), distinct, double(values[(dbgHeight / 2) * dbgWidth + dbgWidth / 2]), dbgKinds.c_str()); \
                 dbgBuffer->release();                                                                        \
             });                                                                                              \

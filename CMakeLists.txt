@@ -826,7 +826,16 @@ if(MICROCODE_LIVE_ENABLED)
             "depthStencilDescriptor->setDepthCompareFunction(desc.depthEnabled ? mapCompareFunction(desc.depthFunction) : MTL::CompareFunctionAlways);")
         set(PLUME_PATCH_NEW_14
             "depthStencilDescriptor->setDepthCompareFunction((desc.depthEnabled && !plumeDepthAlways()) ? mapCompareFunction(desc.depthFunction) : MTL::CompareFunctionAlways);")
-        foreach(PLUME_PATCH_INDEX 1 2 3 4 5 6 7 8 9 10 11 12 13 14)
+        # 15-16. Optional experiment: PLUME_DEPTH_CLEAR_HALF clears depth to 0.5.
+        set(PLUME_PATCH_OLD_15
+            "pendingClears.clearValues[depthIndex].depth = depthValue;")
+        set(PLUME_PATCH_NEW_15
+            "pendingClears.clearValues[depthIndex].depth = plumeClearDepth(depthValue);")
+        set(PLUME_PATCH_OLD_16
+            "clearDepths[j] = depthValue;")
+        set(PLUME_PATCH_NEW_16
+            "clearDepths[j] = plumeClearDepth(depthValue);")
+        foreach(PLUME_PATCH_INDEX 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16)
             string(FIND "${PLUME_METAL_SOURCE}" "${PLUME_PATCH_OLD_${PLUME_PATCH_INDEX}}" PLUME_PATCH_AT)
             if(PLUME_PATCH_AT EQUAL -1)
                 message(FATAL_ERROR "plume_metal.cpp no longer matches macOS compatibility patch ${PLUME_PATCH_INDEX}")
