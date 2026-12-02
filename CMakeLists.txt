@@ -752,6 +752,9 @@ if(MICROCODE_LIVE_ENABLED)
         # 3. Partial clears bind their own pipeline and depth state, then
         #    restore the state cache, so the next draw skips rebinding its
         #    pipeline and depth state and renders without depth testing.
+        # 4. A pipeline without depth bias leaves its depth-bias fields
+        #    uninitialized, so draws can get a garbage bias that pushes every
+        #    fragment to the same clamped depth and defeats depth testing.
         set(PLUME_METAL_ORIGINAL "${RT64_ROOT}/src/contrib/plume/plume_metal.cpp")
         set(PLUME_METAL_PATCHED "${CMAKE_BINARY_DIR}/plume-macos/plume_metal.cpp")
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PLUME_METAL_ORIGINAL}")
@@ -774,7 +777,11 @@ if(MICROCODE_LIVE_ENABLED)
             "stateCache = previousCache;")
         set(PLUME_PATCH_NEW_3
             "stateCache = previousCache; stateCache.lastPipelineState = nullptr; stateCache.lastDepthStencilState = nullptr; stateCache.lastCullMode = MTL::CullModeNone; stateCache.lastDepthBias = 0.0f; stateCache.lastDepthBiasClamp = 0.0f; stateCache.lastSlopeScaledDepthBias = 0.0f; stateCache.lastViewports.clear(); stateCache.lastScissors.clear();")
-        foreach(PLUME_PATCH_INDEX 1 2 3)
+        set(PLUME_PATCH_OLD_4
+            "state.cullMode = mapCullMode(desc.cullMode);")
+        set(PLUME_PATCH_NEW_4
+            "state.depthBiasConstantFactor = 0.0f; state.depthBiasClamp = 0.0f; state.depthBiasSlopeFactor = 0.0f; state.dynamicDepthBiasEnabled = false; state.cullMode = mapCullMode(desc.cullMode);")
+        foreach(PLUME_PATCH_INDEX 1 2 3 4)
             string(FIND "${PLUME_METAL_SOURCE}" "${PLUME_PATCH_OLD_${PLUME_PATCH_INDEX}}" PLUME_PATCH_AT)
             if(PLUME_PATCH_AT EQUAL -1)
                 message(FATAL_ERROR "plume_metal.cpp no longer matches macOS compatibility patch ${PLUME_PATCH_INDEX}")
