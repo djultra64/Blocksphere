@@ -75,3 +75,57 @@ static bool plumeForceDepthClip() {
     static const bool enabled = std::getenv("PLUME_FORCE_DEPTH_CLIP") != nullptr;
     return enabled;
 }
+
+#include <algorithm>
+#include <vector>
+
+static int plumeDepthReadbackSeen = 0;
+static int plumeDepthReadbackTaken = 0;
+
+// After a render pass that used a full-size depth buffer, copy that buffer
+// to CPU memory (every 40th such pass, 12 times at most) and report what it
+// holds: how many pixels still have the clear value, and the range and number
+// of distinct depth values that draws wrote.
+#define PLUME_DEPTH_DEBUG_READBACK()                                                                         \
+    if (plumeDepthDebug() && (targetFramebuffer != nullptr) &&                                               \
+        (targetFramebuffer->depthAttachment.format == RenderFormat::D32_FLOAT) &&                            \
+        (plumeDepthReadbackTaken < 12)) {                                                                    \
+        MTL::Texture *dbgDepth = targetFramebuffer->depthAttachment.getTexture();                            \
+        if ((dbgDepth != nullptr) && (dbgDepth->width() >= 640) && (dbgDepth->sampleCount() == 1) &&        \
+            ((plumeDepthReadbackSeen++ % 40) == 39)) {                                                       \
+            const int sampleIndex = plumeDepthReadbackTaken++;                                               \
+            const NS::UInteger dbgWidth = dbgDepth->width();                                                 \
+            const NS::UInteger dbgHeight = dbgDepth->height();                                               \
+            MTL::Buffer *dbgBuffer = device->mtl->newBuffer(dbgWidth * dbgHeight * sizeof(float),            \
+                MTL::ResourceStorageModeShared);                                                             \
+            MTL::BlitCommandEncoder *dbgBlit = mtl->blitCommandEncoder();                                    \
+            dbgBlit->copyFromTexture(dbgDepth, 0, 0, MTL::Origin(0, 0, 0), MTL::Size(dbgWidth, dbgHeight, 1), \
+                dbgBuffer, 0, dbgWidth * sizeof(float), dbgWidth * dbgHeight * sizeof(float));              \
+            dbgBlit->endEncoding();                                                                          \
+            mtl->addCompletedHandler([dbgBuffer, dbgWidth, dbgHeight, sampleIndex](MTL::CommandBuffer *) {   \
+                const float *values = static_cast<const float *>(dbgBuffer->contents());                    \
+                const size_t count = size_t(dbgWidth) * size_t(dbgHeight);                                   \
+                std::vector<float> written;                                                                  \
+                size_t ones = 0;                                                                             \
+                size_t zeros = 0;                                                                            \
+                for (size_t i = 0; i < count; i++) {                                                         \
+                    if (values[i] >= 1.0f) { ones++; }                                                       \
+                    else { if (values[i] <= 0.0f) { zeros++; } written.push_back(values[i]); }               \
+                }                                                                                            \
+                float minValue = 0.0f;                                                                       \
+                float maxValue = 0.0f;                                                                       \
+                size_t distinct = 0;                                                                         \
+                if (!written.empty()) {                                                                      \
+                    std::sort(written.begin(), written.end());                                               \
+                    minValue = written.front();                                                              \
+                    maxValue = written.back();                                                               \
+                    distinct = size_t(std::unique(written.begin(), written.end()) - written.begin());        \
+                }                                                                                            \
+                std::fprintf(stderr, "plume_depth readback sample=%d size=%ux%u cleared=%zu written=%zu "    \
+                    "zero=%zu min=%.6f max=%.6f distinct=%zu center=%.6f\n", sampleIndex,                    \
+                    unsigned(dbgWidth), unsigned(dbgHeight), ones, count - ones, zeros, double(minValue),    \
+                    double(maxValue), distinct, double(values[(dbgHeight / 2) * dbgWidth + dbgWidth / 2])); \
+                dbgBuffer->release();                                                                        \
+            });                                                                                              \
+        }                                                                                                    \
+    }

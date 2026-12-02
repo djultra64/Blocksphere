@@ -812,7 +812,12 @@ if(MICROCODE_LIVE_ENABLED)
             "state.depthClipMode = (desc.depthClipEnabled) ? MTL::DepthClipModeClip : MTL::DepthClipModeClamp;")
         set(PLUME_PATCH_NEW_11
             "state.depthClipMode = (desc.depthClipEnabled || plumeForceDepthClip()) ? MTL::DepthClipModeClip : MTL::DepthClipModeClamp;")
-        foreach(PLUME_PATCH_INDEX 1 2 3 4 5 6 7 8 9 10 11)
+        # 12. Optional depth-buffer readback, printed only with PLUME_DEBUG_DEPTH.
+        set(PLUME_PATCH_OLD_12
+            "activeRenderEncoder->endEncoding();")
+        set(PLUME_PATCH_NEW_12
+            "activeRenderEncoder->endEncoding(); PLUME_DEPTH_DEBUG_READBACK()")
+        foreach(PLUME_PATCH_INDEX 1 2 3 4 5 6 7 8 9 10 11 12)
             string(FIND "${PLUME_METAL_SOURCE}" "${PLUME_PATCH_OLD_${PLUME_PATCH_INDEX}}" PLUME_PATCH_AT)
             if(PLUME_PATCH_AT EQUAL -1)
                 message(FATAL_ERROR "plume_metal.cpp no longer matches macOS compatibility patch ${PLUME_PATCH_INDEX}")
