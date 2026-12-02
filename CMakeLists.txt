@@ -1050,9 +1050,15 @@ if(MICROCODE_LIVE_ENABLED)
             get_filename_component(TETRISPHERE_SDL2_FRAMEWORK "${SDL2_DIR}/../.." ABSOLUTE)
         endif()
         if(NOT EXISTS "${TETRISPHERE_SDL2_FRAMEWORK}/Versions/A/SDL2")
-            message(FATAL_ERROR "Set SDL2_DIR to <SDL2.framework>/Resources/CMake "
-                "or TETRISPHERE_SDL2_FRAMEWORK to the SDL2.framework folder")
+            # A Homebrew (or other dylib) SDL2 was found instead. Its install
+            # name is absolute, so the executables run from the build folder
+            # but depend on that installation staying in place.
+            message(WARNING "SDL2.framework not found; using the SDL2 found at "
+                "${SDL2_DIR}. The build will depend on that installation.")
+            set(TETRISPHERE_SDL2_FRAMEWORK "")
         endif()
+    endif()
+    if(APPLE AND TETRISPHERE_SDL2_FRAMEWORK)
         foreach(TETRISPHERE_MAC_TARGET tetrisphere-m1 tetrisphere-config blocksphere-launcher)
             add_custom_command(TARGET ${TETRISPHERE_MAC_TARGET} POST_BUILD
                 COMMAND /bin/mkdir -p "$<TARGET_FILE_DIR:${TETRISPHERE_MAC_TARGET}>/lib"
