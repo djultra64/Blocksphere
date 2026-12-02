@@ -108,8 +108,21 @@ python3 tools/build/fetch_dependencies.py --root .local/deps
 cmake -S .local/deps/N64Recomp -B .local/m1/toolchain/n64recomp-build -G Ninja -DCMAKE_BUILD_TYPE=Release
 ```
 
+Xcode 13's C++ library lacks two C++20 features the pinned N64Recomp uses.
+`tools/build/macos_compat.py` makes equivalent edits for the build and then
+restores the original files, because the next step requires an unmodified
+checkout. Always run the `revert` command, even if the build fails:
+
+```bash
+python3 tools/build/macos_compat.py apply
+```
+
 ```bash
 cmake --build .local/m1/toolchain/n64recomp-build --target N64Recomp RSPRecomp
+```
+
+```bash
+python3 tools/build/macos_compat.py revert
 ```
 
 ```bash
