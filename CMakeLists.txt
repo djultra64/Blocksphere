@@ -835,23 +835,12 @@ if(MICROCODE_LIVE_ENABLED)
             "clearDepths[j] = depthValue;")
         set(PLUME_PATCH_NEW_16
             "clearDepths[j] = plumeClearDepth(depthValue);")
-        # 17-18. Do not declare the render pass's own attachments with useResource;
-        # on an Intel Mac this made every 3D draw lose its depth writes.
-        # PLUME_KEEP_ATTACHMENT_USE restores the original behaviour for testing.
+        # 17. Include the diagnostics header after plume's own Metal includes.
         set(PLUME_PATCH_OLD_17
-            "renderEncoder->useResource(entry.resource, mapResourceUsage(entry.type), MTL::RenderStageVertex | MTL::RenderStageFragment);")
-        set(PLUME_PATCH_NEW_17
-            "PLUME_SKIP_ATTACHMENT_USE(entry.resource) renderEncoder->useResource(entry.resource, mapResourceUsage(entry.type), MTL::RenderStageVertex | MTL::RenderStageFragment);")
-        set(PLUME_PATCH_OLD_18
-            "renderEncoder->useResource(resource, MTL::ResourceUsageRead | MTL::ResourceUsageWrite);")
-        set(PLUME_PATCH_NEW_18
-            "PLUME_SKIP_ATTACHMENT_USE(resource) renderEncoder->useResource(resource, MTL::ResourceUsageRead | MTL::ResourceUsageWrite);")
-        # 19. Include the diagnostics header after plume's own Metal includes.
-        set(PLUME_PATCH_OLD_19
             "#include \"plume_metal.h\"")
-        set(PLUME_PATCH_NEW_19
+        set(PLUME_PATCH_NEW_17
             "#include \"plume_metal.h\"\n#include <tetrisphere/plume_depth_debug.h>")
-        foreach(PLUME_PATCH_INDEX 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19)
+        foreach(PLUME_PATCH_INDEX 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17)
             string(FIND "${PLUME_METAL_SOURCE}" "${PLUME_PATCH_OLD_${PLUME_PATCH_INDEX}}" PLUME_PATCH_AT)
             if(PLUME_PATCH_AT EQUAL -1)
                 message(FATAL_ERROR "plume_metal.cpp no longer matches macOS compatibility patch ${PLUME_PATCH_INDEX}")
