@@ -27,4 +27,8 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#if __cplusplus >= 202002L
+// Defaulted operator<=> (used by N64ModernRuntime) needs std::strong_ordering.
+#include <compare>
+#endif
 #endif
