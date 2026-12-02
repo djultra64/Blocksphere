@@ -42,6 +42,13 @@ static float plumeClearDepth(float requested) {
     return half ? 0.5f : requested;
 }
 
+// Experiment: PLUME_SKIP_DEPTH_DRAWS skips every draw whose pipeline writes
+// depth, to see which parts of the picture those draws produce.
+static bool plumeSkipDepthDraws() {
+    static const bool enabled = std::getenv("PLUME_SKIP_DEPTH_DRAWS") != nullptr;
+    return enabled;
+}
+
 static bool plumeDepthAlways() {
     static const bool enabled = std::getenv("PLUME_DEPTH_ALWAYS") != nullptr;
     return enabled;
@@ -117,6 +124,10 @@ static int plumeDepthFlagsFor(const void *pipeline) {
             plumeDepthEncoderDrawKinds += dbgCmp ? (dbgWrite ? 'b' : 'c') : (dbgWrite ? 'w' : 'n');          \
             if (dbgCmp) { plumeDepthEncoderDrawKinds += char('0' + ((dbgFlags >> 8) & 0xF)); }               \
         }                                                                                                    \
+    }                                                                                                        \
+    if (plumeSkipDepthDraws() &&                                                                             \
+        ((plumeDepthFlagsFor((const void *)activeRenderState->renderPipelineState) & 6) == 6)) {             \
+        return;                                                                                              \
     }
 
 // Experiment: PLUME_FORCE_DEPTH_CLIP makes every pipeline use depth clipping
