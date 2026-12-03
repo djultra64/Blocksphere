@@ -220,14 +220,15 @@ static int plumeDepthReadbackTaken = 0;
     }
 
 
-// Workaround, on by default: Intel Mac GPU drivers (seen on Iris Plus, macOS
+// Experiment, off by default (One/Zero blending did not help in the depth
+// probe; kept for comparison until a working fix replaces it): Intel Mac GPU drivers (seen on Iris Plus, macOS
 // 11) store no depth from a draw whose fragment shader has a second colour
 // output ([[color(0), index(1)]]) and a discard_fragment when the pipeline has
 // blending disabled. RT64's 3D shaders all have both. Enabling blending with
 // factors One and Zero gives the same colour and keeps the depth.
-// PLUME_NO_BLEND_WORKAROUND turns it off for comparison.
+// PLUME_BLEND_ONE_ZERO turns it on.
 static bool plumeBlendWorkaround() {
-    static const bool enabled = std::getenv("PLUME_NO_BLEND_WORKAROUND") == nullptr;
+    static const bool enabled = std::getenv("PLUME_BLEND_ONE_ZERO") != nullptr;
     return enabled;
 }
 

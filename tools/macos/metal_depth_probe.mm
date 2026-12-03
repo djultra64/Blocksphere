@@ -51,6 +51,13 @@ fragment OutDual probeFSDual(VOut in [[stage_in]]) {
     OutDual o; o.color = float4(1, 0, 0, 1); o.blend = float4(1, 1, 1, 1); return o;
 }
 
+struct OutDualDepth { float4 color [[color(0), index(0)]]; float4 blend [[color(0), index(1)]]; float depth [[depth(any)]]; };
+
+fragment OutDualDepth probeFSDualDiscardDepth(VOut in [[stage_in]], constant Params &p [[buffer(0)]]) {
+    if (in.position.x < p.killX) { discard_fragment(); }
+    OutDualDepth o; o.color = float4(1, 0, 0, 1); o.blend = float4(1, 1, 1, 1); o.depth = in.position.z; return o;
+}
+
 fragment OutDual probeFSDualDiscard(VOut in [[stage_in]], constant Params &p [[buffer(0)]]) {
     if (in.position.x < p.killX) { discard_fragment(); }
     OutDual o; o.color = float4(1, 0, 0, 1); o.blend = float4(1, 1, 1, 1); return o;
@@ -68,7 +75,10 @@ enum Feature : unsigned {
     kShaderWrite = 1u << 5,  // depth texture usage includes ShaderWrite
     kPerspW = 1u << 6,       // clip-space w = 2 instead of 1
     kFeatureCount = 7,
-    kBlendOneZero = 1u << 7  // blending enabled with factors One/Zero (the game's workaround)
+    kBlendOneZero = 1u << 7, // blending enabled with factors One/Zero
+    kBlendSrc1Max = 1u << 8, // colour One/Zero; alpha uses Max (factors ignored) with Source1 factors
+    kBlendSrc1Masked = 1u << 9, // colour One/Zero; alpha blended with Source1 factors but not written
+    kDepthOut = 1u << 10     // shader writes its own depth ([[depth(any)]] = position.z)
 };
 
 static const char *kFeatureNames[kFeatureCount] = {
@@ -85,6 +95,9 @@ static std::string describe(unsigned mask) {
         }
     }
     if (mask & kBlendOneZero) s += " + blend-one-zero";
+    if (mask & kBlendSrc1Max) s += " + blend-src1-max";
+    if (mask & kBlendSrc1Masked) s += " + blend-src1-masked";
+    if (mask & kDepthOut) s += " + shader-depth";
     return s;
 }
 
@@ -132,6 +145,11 @@ int main() {
         masks.push_back(kDual | kDiscard | kBlendOneZero);
         masks.push_back(all & ~kDualBlend);
         masks.push_back((all & ~kDualBlend) | kBlendOneZero);
+        // Further candidate fixes.
+        for (unsigned fix : { kBlendSrc1Max, kBlendSrc1Masked, kDepthOut }) {
+            masks.push_back(kDual | kDiscard | fix);
+            masks.push_back((all & ~kDualBlend) | fix);
+        }
 
         int failures = 0;
         for (unsigned mask : masks) {
@@ -150,7 +168,7 @@ int main() {
             depthDesc.storageMode = MTLStorageModePrivate;
             id<MTLTexture> depth = [device newTextureWithDescriptor:depthDesc];
 
-            NSString *fsName = (mask & kDual) ? ((mask & kDiscard) ? @"probeFSDualDiscard" : @"probeFSDual")
+            NSString *fsName = (mask & kDepthOut) ? @"probeFSDualDiscardDepth" : (mask & kDual) ? ((mask & kDiscard) ? @"probeFSDualDiscard" : @"probeFSDual")
                                               : ((mask & kDiscard) ? @"probeFSDiscard" : @"probeFS");
             MTLRenderPipelineDescriptor *pd = [MTLRenderPipelineDescriptor new];
             pd.vertexFunction = [library newFunctionWithName:@"probeVS"];
@@ -169,6 +187,16 @@ int main() {
                 pd.colorAttachments[0].destinationRGBBlendFactor = MTLBlendFactorZero;
                 pd.colorAttachments[0].sourceAlphaBlendFactor = MTLBlendFactorOne;
                 pd.colorAttachments[0].destinationAlphaBlendFactor = MTLBlendFactorZero;
+            }
+            if (mask & (kBlendSrc1Max | kBlendSrc1Masked)) {
+                MTLRenderPipelineColorAttachmentDescriptor *a = pd.colorAttachments[0];
+                a.blendingEnabled = YES;
+                a.sourceRGBBlendFactor = MTLBlendFactorOne;
+                a.destinationRGBBlendFactor = MTLBlendFactorZero;
+                a.sourceAlphaBlendFactor = MTLBlendFactorSource1Alpha;
+                a.destinationAlphaBlendFactor = MTLBlendFactorOneMinusSource1Alpha;
+                if (mask & kBlendSrc1Max) a.alphaBlendOperation = MTLBlendOperationMax;
+                if (mask & kBlendSrc1Masked) a.writeMask = MTLColorWriteMaskRed | MTLColorWriteMaskGreen | MTLColorWriteMaskBlue;
             }
             pd.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
             id<MTLRenderPipelineState> pipeline = [device newRenderPipelineStateWithDescriptor:pd error:&error];
