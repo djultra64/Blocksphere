@@ -291,6 +291,7 @@ set(TETRISPHERE_BUILD_INPUTS
     include/tetrisphere/canonical_trace.h
     include/tetrisphere/guest_trace_hooks.h
     include/tetrisphere/keyboard_state.h
+    include/tetrisphere/input_override.h
     include/tetrisphere/audio_output.h
     include/tetrisphere/audio_length_pacer.h
     include/tetrisphere/diagnostic_log.h
@@ -339,6 +340,7 @@ set(TETRISPHERE_BUILD_INPUTS
     src/platform/canonical_trace.cpp
     src/platform/guest_trace_hooks.cpp
     src/platform/keyboard_state.cpp
+    src/platform/input_override.cpp
     src/platform/audio_output.cpp
     src/platform/diagnostic_log.cpp
     src/platform/linux_ai.cpp
@@ -1074,6 +1076,7 @@ if(MICROCODE_LIVE_ENABLED)
         src/platform/canonical_trace.cpp
         src/platform/guest_trace_hooks.cpp
         src/platform/keyboard_state.cpp
+        src/platform/input_override.cpp
         src/platform/audio_output.cpp
         src/platform/diagnostic_log.cpp
         src/platform/input_mapping.cpp
@@ -1289,17 +1292,20 @@ if(MICROCODE_LIVE_ENABLED)
     add_executable(qa_virtual_controllers_test tests/qa_virtual_controllers_test.cpp
         src/platform/qa_virtual_controllers.cpp src/platform/controller_ports.cpp)
     add_executable(port_input_test tests/port_input_test.cpp
-        src/platform/port_input.cpp)
+        src/platform/port_input.cpp src/platform/input_override.cpp)
     add_executable(canonical_trace_test tests/canonical_trace_test.cpp
         src/platform/canonical_trace.cpp)
     add_executable(guest_trace_hooks_test tests/guest_trace_hooks_test.cpp
         src/platform/guest_trace_hooks.cpp src/platform/canonical_trace.cpp)
     add_executable(rt64_graphics_config_test tests/rt64_graphics_config_test.cpp)
+    add_executable(input_override_test tests/input_override_test.cpp
+        src/platform/input_override.cpp)
     add_executable(keyboard_state_test tests/keyboard_state_test.cpp
-        src/platform/keyboard_state.cpp src/platform/input_mapping.cpp)
+        src/platform/keyboard_state.cpp src/platform/input_mapping.cpp
+        src/platform/input_override.cpp)
     foreach(INPUT_TARGET controller_mappings_test controller_slot_test controller_ports_test
             qa_virtual_controllers_test
-            port_input_test keyboard_state_test)
+            port_input_test keyboard_state_test input_override_test)
         target_include_directories(${INPUT_TARGET} PRIVATE "${CMAKE_SOURCE_DIR}/include"
             ${TETRISPHERE_SDL_INCLUDE_DIRS} ${TETRISPHERE_CONFIG_SDL_INCLUDE})
     endforeach()
@@ -1322,6 +1328,16 @@ if(MICROCODE_LIVE_ENABLED)
     target_link_libraries(controller_slot_test PRIVATE ${TETRISPHERE_SDL_LIBRARIES})
     target_link_libraries(controller_ports_test PRIVATE ${TETRISPHERE_SDL_LIBRARIES})
     target_link_libraries(qa_virtual_controllers_test PRIVATE ${TETRISPHERE_SDL_LIBRARIES})
+    # input_override.cpp resolves key and controller names through SDL.
+    foreach(INPUT_TARGET port_input_test keyboard_state_test input_override_test)
+        target_link_libraries(${INPUT_TARGET} PRIVATE ${TETRISPHERE_SDL_LIBRARIES})
+        if(WIN32)
+            target_link_directories(${INPUT_TARGET} PRIVATE
+                "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64")
+        else()
+            target_link_libraries(${INPUT_TARGET} PRIVATE "${TETRISPHERE_CONFIG_SDL_LIBRARY}")
+        endif()
+    endforeach()
     if(WIN32)
         target_link_directories(controller_slot_test PRIVATE
             "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64")
@@ -1347,6 +1363,7 @@ if(MICROCODE_LIVE_ENABLED)
     add_test(NAME guest_trace_hooks COMMAND guest_trace_hooks_test)
     add_test(NAME rt64_graphics_config COMMAND rt64_graphics_config_test)
     add_test(NAME keyboard_focus_loss COMMAND keyboard_state_test)
+    add_test(NAME input_override_mapping COMMAND input_override_test)
     add_dependencies(tetrisphere-m1 verify_n64modernruntime verify_rt64)
     if(TARGET verify_microcode_inputs)
         add_dependencies(tetrisphere-m1 verify_microcode_inputs)

@@ -4,6 +4,7 @@
 #include "tetrisphere/controller_ports.h"
 #include "tetrisphere/controller_mappings.h"
 #include "tetrisphere/keyboard_state.h"
+#include "tetrisphere/input_override.h"
 #include "tetrisphere/port_input.h"
 #include "tetrisphere/qa_virtual_controllers.h"
 #include "tetrisphere/audio_output.h"
@@ -415,6 +416,7 @@ unsigned linux_audio_drain_wait_budget_ms() {
 void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
                                const RunOptions& run_options) {
     initialize_controller_mappings();
+    initialize_input_override();
 #ifdef __APPLE__
     // SDL's HIDAPI controller drivers read raw USB reports into a buffer sized
     // from the device's declared maximum report size. Generic controllers can
@@ -771,6 +773,7 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
         log_macos_metal_layer(metal_view);
 #endif
         while (SDL_PollEvent(&event)) {
+            log_input_event_names(event);
             if (event.type == SDL_QUIT) {
                 close_game();
             }

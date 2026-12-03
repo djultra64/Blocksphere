@@ -1,5 +1,7 @@
 #include "tetrisphere/port_input.h"
 
+#include "tetrisphere/input_override.h"
+
 namespace tetrisphere {
 namespace {
 constexpr std::uint16_t n64_a = 0x8000;
@@ -50,7 +52,14 @@ PortInput map_port_input(int port, const ControllerPortSnapshot& controller,
     if (port < 0 || port >= 2) return result;
     const auto keys = port == 0 ? keyboard_buttons : 0;
     result.buttons = keys;
-    if (controller.connected) {
+    const InputOverride* mapping = active_input_override();
+    if (controller.connected && mapping != nullptr && mapping->has_controller) {
+        // input.ini [controller]: every N64 input comes from the file.
+        const auto pad = controller_override_buttons(*mapping, controller.sample);
+        result.buttons |= pad;
+        result.x = static_cast<float>(int((pad & n64_right) != 0) - int((pad & n64_left) != 0));
+        result.y = static_cast<float>(int((pad & n64_up) != 0) - int((pad & n64_down) != 0));
+    } else if (controller.connected) {
         const auto& sample = controller.sample;
         if (pressed(sample, bindings.confirm)) result.buttons |= n64_a;
         if (pressed(sample, bindings.cancel)) result.buttons |= n64_b;

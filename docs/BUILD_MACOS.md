@@ -185,6 +185,9 @@ The first build compiles RT64 and its Metal shaders and takes a while.
 
 F11 or Alt+Enter toggles fullscreen. Run with `--help` for other options.
 
+To assign keys and controller buttons freely, see
+[Custom input mapping](INPUT_MAPPING.md).
+
 ## Reporting problems
 
 If the game crashes while running, run it inside the debugger to get the
