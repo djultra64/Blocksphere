@@ -56,6 +56,8 @@ fragment OutDual probeFSDualDiscard(VOut in [[stage_in]], constant Params &p [[b
 }
 )MSL";
 
+struct Params { float depth, w, killX, pad; };
+
 enum Feature : unsigned {
     kDual = 1u << 0,         // second colour output, [[color(0), index(1)]]
     kDualBlend = 1u << 1,    // dual-source blending enabled in the pipeline
@@ -165,14 +167,14 @@ int main() {
 
             id<MTLCommandBuffer> cb = [queue commandBuffer];
             id<MTLRenderCommandEncoder> enc = [cb renderCommandEncoderWithDescriptor:rp];
-            struct { float depth, w, killX, pad; } params = { 0.25f, (mask & kPerspW) ? 2.0f : 1.0f, -1.0f, 0.0f };
+            Params params = { 0.25f, (mask & kPerspW) ? 2.0f : 1.0f, -1.0f, 0.0f };
             [enc setRenderPipelineState:pipeline];
             [enc setDepthClipMode:(mask & kClamp) ? MTLDepthClipModeClamp : MTLDepthClipModeClip];
             [enc setVertexBytes:&params length:sizeof(params) atIndex:0];
             [enc setFragmentBytes:&params length:sizeof(params) atIndex:0];
             if (mask & kPriorDraw) {
                 // A draw that does not touch depth (like RT64's 2D background), at another depth.
-                struct { float depth, w, killX, pad; } prior = params;
+                Params prior = params;
                 prior.depth = 0.75f;
                 [enc setDepthStencilState:noDepthState];
                 [enc setVertexBytes:&prior length:sizeof(prior) atIndex:0];
