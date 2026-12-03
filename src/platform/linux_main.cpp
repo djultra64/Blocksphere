@@ -415,6 +415,15 @@ unsigned linux_audio_drain_wait_budget_ms() {
 void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
                                const RunOptions& run_options) {
     initialize_controller_mappings();
+#ifdef __APPLE__
+    // SDL's HIDAPI controller drivers read raw USB reports into a buffer sized
+    // from the device's declared maximum report size. Generic controllers can
+    // send larger reports, and macOS then writes past that buffer, corrupting
+    // memory (seen as random crashes at startup and quit). macOS's own
+    // controller support does not have this problem. The SDL_JOYSTICK_HIDAPI
+    // environment variable still overrides this.
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0");
+#endif
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) {
         show_error(SDL_GetError());
         std::exit(70);

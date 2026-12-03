@@ -616,6 +616,11 @@ int run() {
     SDL_SetHint("SDL_APP_NAME", "Blocksphere");
     SDL_SetHint("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", "0");
     initialize_controller_mappings();
+#ifdef __APPLE__
+    // See initialize_linux_platform: SDL's HIDAPI drivers can corrupt memory
+    // with generic USB controllers on macOS.
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0");
+#endif
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) throw std::runtime_error(SDL_GetError());
     std::unique_ptr<char, decltype(&SDL_free)> base(SDL_GetBasePath(), SDL_free);
     if (!base) throw std::runtime_error(SDL_GetError());
