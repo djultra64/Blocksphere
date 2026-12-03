@@ -121,6 +121,13 @@ static int plumeDepthFlagsFor(const void *pipeline) {
             viewportVector[0].zfar);                                                                         \
     }
 
+// Records a non-draw event in the current pass's draw list:
+// Z = partial depth clear drawn as quads, C = partial colour clear.
+#define PLUME_DEPTH_DEBUG_MARK(CH)                                                                           \
+    if (plumeDepthDebug() && (plumeDepthEncoderDrawKinds.size() < 120)) {                                    \
+        plumeDepthEncoderDrawKinds += (CH);                                                                  \
+    }
+
 #define PLUME_DEPTH_DEBUG_DRAW()                                                                             \
     if (plumeDepthDebug()) {                                                                                 \
         plumeDepthEncoderDraws++;                                                                            \
