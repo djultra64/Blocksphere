@@ -29,6 +29,15 @@ On macOS, RT64 renders with **Metal**. You do not need Vulkan or MoltenVK.
   which leaves the colour unchanged. `RT64_NO_DUAL_SOURCE_WORKAROUND=1` turns
   this off for comparison. `tools/macos/metal_depth_probe.mm` tests the
   driver behaviour on its own; build instructions are at the top of the file.
+- A second Intel driver workaround also clears the screen with a full-size
+  draw, because clear-only passes were skipped and left stale memory in the
+  fullscreen bars. `PLUME_NO_EMPTY_CLEAR_WORKAROUND=1` turns it off.
+- The game window is not high-DPI, because RT64 sizes its Metal output in
+  points; a high-DPI window shrank the picture into a corner in fullscreen.
+- SDL's HIDAPI controller drivers are disabled on macOS. With a generic USB
+  controller they let macOS write past an input buffer, which caused random
+  crashes. Controllers then use macOS's own support. Setting
+  `SDL_JOYSTICK_HIDAPI=1` re-enables HIDAPI.
 
 ## 1. Install the tools (one time)
 
