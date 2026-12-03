@@ -854,7 +854,12 @@ if(MICROCODE_LIVE_ENABLED)
             "blendDescriptor->setPixelFormat(mapPixelFormat(desc.renderTargetFormat[i]));")
         set(PLUME_PATCH_NEW_20
             "blendDescriptor->setPixelFormat(mapPixelFormat(desc.renderTargetFormat[i]));\n            PLUME_BLEND_WORKAROUND(blendDescriptor, blendDesc, desc)")
-        foreach(PLUME_PATCH_INDEX 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20)
+        # 21. Intel driver workaround: see PLUME_HANDLE_PENDING_CLEARS in plume_depth_debug.h.
+        set(PLUME_PATCH_OLD_21
+            "            return;\n        }\n\n        checkActiveRenderEncoder();\n        endActiveRenderEncoder();\n    }")
+        set(PLUME_PATCH_NEW_21
+            "            return;\n        }\n\n        PLUME_HANDLE_PENDING_CLEARS()\n    }")
+        foreach(PLUME_PATCH_INDEX 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21)
             string(FIND "${PLUME_METAL_SOURCE}" "${PLUME_PATCH_OLD_${PLUME_PATCH_INDEX}}" PLUME_PATCH_AT)
             if(PLUME_PATCH_AT EQUAL -1)
                 message(FATAL_ERROR "plume_metal.cpp no longer matches macOS compatibility patch ${PLUME_PATCH_INDEX}")

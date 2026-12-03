@@ -267,3 +267,40 @@ static bool plumeBlendablePixelFormat(MTL::PixelFormat format) {
         attachment->setDestinationAlphaBlendFactor(MTL::BlendFactorZero);                             \
         attachment->setAlphaBlendOperation(MTL::BlendOperationAdd);                                   \
     }
+
+// Workaround, on by default: the Intel Mac driver (Iris Plus, macOS 11) seems
+// to skip a render pass that only clears its attachments via the load action
+// and draws nothing. plume issues such passes before barriers, so RT64's
+// clear of the screen around a 16:9 picture was lost and showed stale memory
+// in fullscreen. This also clears with a full-size quad inside that pass.
+// PLUME_NO_EMPTY_CLEAR_WORKAROUND turns it off for comparison.
+static bool plumeEmptyClearWorkaround() {
+    static const bool enabled = std::getenv("PLUME_NO_EMPTY_CLEAR_WORKAROUND") == nullptr;
+    return enabled;
+}
+
+#define PLUME_HANDLE_PENDING_CLEARS()                                                                 \
+    const auto plumeSavedClears = pendingClears;                                                      \
+    checkActiveRenderEncoder();                                                                       \
+    if (plumeEmptyClearWorkaround()) {                                                                \
+        const RenderRect plumeFull(0, 0, int32_t(targetFramebuffer->width),                           \
+                                   int32_t(targetFramebuffer->height));                               \
+        const uint32_t plumeColorCount = uint32_t(targetFramebuffer->colorAttachments.size());        \
+        for (uint32_t plumeIndex = 0; plumeIndex < plumeColorCount; plumeIndex++) {                   \
+            if (plumeSavedClears.initialAction[plumeIndex] == MTL::LoadActionClear) {                 \
+                clearColor(plumeIndex, plumeSavedClears.clearValues[plumeIndex].color, &plumeFull, 1);\
+            }                                                                                         \
+        }                                                                                             \
+        if (targetFramebuffer->depthAttachment.format != RenderFormat::UNKNOWN) {                     \
+            const bool plumeDepth = plumeSavedClears.initialAction[plumeColorCount] == MTL::LoadActionClear; \
+            const bool plumeStencil = RenderFormatIsStencil(targetFramebuffer->depthAttachment.format) && \
+                plumeSavedClears.initialAction[plumeColorCount + 1] == MTL::LoadActionClear;          \
+            if (plumeDepth || plumeStencil) {                                                         \
+                clearDepthStencil(plumeDepth, plumeStencil,                                           \
+                                  plumeSavedClears.clearValues[plumeColorCount].depth,                \
+                                  uint32_t(plumeSavedClears.clearValues[plumeColorCount + 1].stencil),        \
+                                  &plumeFull, 1);                                                     \
+            }                                                                                         \
+        }                                                                                             \
+    }                                                                                                 \
+    endActiveRenderEncoder();
