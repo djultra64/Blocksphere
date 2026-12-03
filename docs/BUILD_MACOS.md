@@ -21,6 +21,14 @@ On macOS, RT64 renders with **Metal**. You do not need Vulkan or MoltenVK.
   their SHA-256 matches the hash recorded in `config/recomp/microcodes.json`.
 - SDL2 comes from the official `SDL2.framework` download, so Homebrew is not
   needed. The build copies the framework into `lib/` next to each executable.
+- On macOS the build compiles patched copies of two RT64 sources, leaving the
+  pinned checkout unmodified. Most patches let plume's Metal backend run on
+  macOS 11 and fix its state handling. One works around Intel GPU drivers
+  that store no depth for RT64's 3D draws, which made hidden surfaces show
+  through: 3D pipelines now always blend through the shader's second output,
+  which leaves the colour unchanged. `RT64_NO_DUAL_SOURCE_WORKAROUND=1` turns
+  this off for comparison. `tools/macos/metal_depth_probe.mm` tests the
+  driver behaviour on its own; build instructions are at the top of the file.
 
 ## 1. Install the tools (one time)
 
