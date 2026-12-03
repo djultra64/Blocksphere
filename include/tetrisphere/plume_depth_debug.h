@@ -219,3 +219,50 @@ static int plumeDepthReadbackTaken = 0;
         }                                                                                                    \
     }
 
+
+// Workaround, on by default: Intel Mac GPU drivers (seen on Iris Plus, macOS
+// 11) store no depth from a draw whose fragment shader has a second colour
+// output ([[color(0), index(1)]]) and a discard_fragment when the pipeline has
+// blending disabled. RT64's 3D shaders all have both. Enabling blending with
+// factors One and Zero gives the same colour and keeps the depth.
+// PLUME_NO_BLEND_WORKAROUND turns it off for comparison.
+static bool plumeBlendWorkaround() {
+    static const bool enabled = std::getenv("PLUME_NO_BLEND_WORKAROUND") == nullptr;
+    return enabled;
+}
+
+static bool plumeBlendablePixelFormat(MTL::PixelFormat format) {
+    switch (format) {
+    case MTL::PixelFormatR8Unorm:
+    case MTL::PixelFormatRG8Unorm:
+    case MTL::PixelFormatRGBA8Unorm:
+    case MTL::PixelFormatRGBA8Unorm_sRGB:
+    case MTL::PixelFormatBGRA8Unorm:
+    case MTL::PixelFormatBGRA8Unorm_sRGB:
+    case MTL::PixelFormatRGB10A2Unorm:
+    case MTL::PixelFormatR16Unorm:
+    case MTL::PixelFormatRG16Unorm:
+    case MTL::PixelFormatRGBA16Unorm:
+    case MTL::PixelFormatR16Float:
+    case MTL::PixelFormatRG16Float:
+    case MTL::PixelFormatRGBA16Float:
+    case MTL::PixelFormatR32Float:
+    case MTL::PixelFormatRG32Float:
+    case MTL::PixelFormatRGBA32Float:
+        return true;
+    default:
+        return false;
+    }
+}
+
+#define PLUME_BLEND_WORKAROUND(attachment, blend, pipelineDesc)                                     \
+    if (!(blend).blendEnabled && (pipelineDesc).depthWriteEnabled && plumeBlendWorkaround() &&       \
+        plumeBlendablePixelFormat(attachment->pixelFormat())) {                                       \
+        attachment->setBlendingEnabled(true);                                                         \
+        attachment->setSourceRGBBlendFactor(MTL::BlendFactorOne);                                     \
+        attachment->setDestinationRGBBlendFactor(MTL::BlendFactorZero);                               \
+        attachment->setRgbBlendOperation(MTL::BlendOperationAdd);                                     \
+        attachment->setSourceAlphaBlendFactor(MTL::BlendFactorOne);                                   \
+        attachment->setDestinationAlphaBlendFactor(MTL::BlendFactorZero);                             \
+        attachment->setAlphaBlendOperation(MTL::BlendOperationAdd);                                   \
+    }

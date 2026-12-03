@@ -67,7 +67,8 @@ enum Feature : unsigned {
     kPriorDraw = 1u << 4,    // a no-depth draw first in the same pass
     kShaderWrite = 1u << 5,  // depth texture usage includes ShaderWrite
     kPerspW = 1u << 6,       // clip-space w = 2 instead of 1
-    kFeatureCount = 7
+    kFeatureCount = 7,
+    kBlendOneZero = 1u << 7  // blending enabled with factors One/Zero (the game's workaround)
 };
 
 static const char *kFeatureNames[kFeatureCount] = {
@@ -83,6 +84,7 @@ static std::string describe(unsigned mask) {
             s += kFeatureNames[i];
         }
     }
+    if (mask & kBlendOneZero) s += " + blend-one-zero";
     return s;
 }
 
@@ -124,6 +126,12 @@ int main() {
         const unsigned all = (1u << kFeatureCount) - 1;
         masks.push_back(all);
         for (unsigned i = 0; i < kFeatureCount; i++) masks.push_back(all & ~(1u << i));
+        // The combination that lost depth on Intel Iris Plus (macOS 11), smallest form first,
+        // then with the One/Zero blending workaround.
+        masks.push_back(kDual | kDiscard);
+        masks.push_back(kDual | kDiscard | kBlendOneZero);
+        masks.push_back(all & ~kDualBlend);
+        masks.push_back((all & ~kDualBlend) | kBlendOneZero);
 
         int failures = 0;
         for (unsigned mask : masks) {
@@ -154,6 +162,13 @@ int main() {
                 pd.colorAttachments[0].destinationRGBBlendFactor = MTLBlendFactorOneMinusSource1Alpha;
                 pd.colorAttachments[0].sourceAlphaBlendFactor = MTLBlendFactorSource1Alpha;
                 pd.colorAttachments[0].destinationAlphaBlendFactor = MTLBlendFactorOneMinusSource1Alpha;
+            }
+            if ((mask & kBlendOneZero) && !(mask & kDualBlend)) {
+                pd.colorAttachments[0].blendingEnabled = YES;
+                pd.colorAttachments[0].sourceRGBBlendFactor = MTLBlendFactorOne;
+                pd.colorAttachments[0].destinationRGBBlendFactor = MTLBlendFactorZero;
+                pd.colorAttachments[0].sourceAlphaBlendFactor = MTLBlendFactorOne;
+                pd.colorAttachments[0].destinationAlphaBlendFactor = MTLBlendFactorZero;
             }
             pd.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
             id<MTLRenderPipelineState> pipeline = [device newRenderPipelineStateWithDescriptor:pd error:&error];
