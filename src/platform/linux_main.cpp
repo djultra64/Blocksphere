@@ -478,7 +478,10 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
                               // resizes the same drawable in pixels after a
                               // window change (e.g. fullscreen), leaving the
                               // game in the top-left quarter of the screen.
-                              SDL_WINDOW_METAL | SDL_WINDOW_RESIZABLE);
+                              // TETRISPHERE_MAC_HIGHDPI=1 restores it, to compare.
+                              SDL_WINDOW_METAL | SDL_WINDOW_RESIZABLE |
+                                  (std::getenv("TETRISPHERE_MAC_HIGHDPI") != nullptr
+                                       ? SDL_WINDOW_ALLOW_HIGHDPI : 0));
 #else
                               SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE |
                                   SDL_WINDOW_ALLOW_HIGHDPI);
