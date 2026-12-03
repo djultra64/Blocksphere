@@ -263,6 +263,12 @@ public:
         app_ = std::make_unique<RT64::Application>(core, config);
 #ifdef __APPLE__
         app_->userConfig.graphicsAPI = RT64::UserConfiguration::GraphicsAPI::Metal;
+        // RT64's "idle work" submits a dummy compute dispatch about every
+        // millisecond from its own thread to keep some PC GPUs from
+        // downclocking. On an Intel Mac (Iris Plus, macOS 11) the driver
+        // crashed inside that dispatch while another RT64 thread created a
+        // command buffer. TETRISPHERE_RT64_IDLE_WORK=1 turns it back on.
+        app_->userConfig.idleWorkActive = std::getenv("TETRISPHERE_RT64_IDLE_WORK") != nullptr;
 #else
         app_->userConfig.graphicsAPI = RT64::UserConfiguration::GraphicsAPI::Vulkan;
 #endif
