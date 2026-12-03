@@ -876,6 +876,36 @@ if(MICROCODE_LIVE_ENABLED)
         endif()
         set_property(TARGET plume PROPERTY SOURCES "${PLUME_SOURCES_LIST}")
         target_include_directories(plume PRIVATE "${RT64_ROOT}/src/contrib/plume" "${CMAKE_SOURCE_DIR}/include")
+
+        # Patched copy of RT64's raster shader setup: Intel Mac GPU drivers
+        # (seen on Iris Plus, macOS 11) store no depth from a draw whose
+        # fragment shader has a second colour output and a discard unless the
+        # blending reads that second output. RT64's 3D shaders have both, but
+        # only blend through the second output when alpha blending. When they
+        # do not alpha blend, the shader sets that output to 1, so blending
+        # with SRC1_ALPHA / INV_SRC1_ALPHA leaves the colour unchanged and
+        # keeps the depth. RT64_NO_DUAL_SOURCE_WORKAROUND turns this off.
+        set(RT64_RASTER_ORIGINAL "${RT64_ROOT}/src/render/rt64_raster_shader.cpp")
+        set(RT64_RASTER_PATCHED "${CMAKE_BINARY_DIR}/rt64-macos/rt64_raster_shader.cpp")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${RT64_RASTER_ORIGINAL}")
+        file(READ "${RT64_RASTER_ORIGINAL}" RT64_RASTER_SOURCE)
+        set(RT64_RASTER_OLD "if (c.alphaBlend) {")
+        set(RT64_RASTER_NEW "if (c.alphaBlend || rt64MacDualSourceWorkaround()) {")
+        string(FIND "${RT64_RASTER_SOURCE}" "${RT64_RASTER_OLD}" RT64_RASTER_AT)
+        if(RT64_RASTER_AT EQUAL -1)
+            message(FATAL_ERROR "rt64_raster_shader.cpp no longer matches the macOS depth workaround")
+        endif()
+        string(REPLACE "${RT64_RASTER_OLD}" "${RT64_RASTER_NEW}" RT64_RASTER_SOURCE "${RT64_RASTER_SOURCE}")
+        set(RT64_RASTER_SOURCE "#include <cstdlib>\nstatic bool rt64MacDualSourceWorkaround() {\n    static const bool enabled = std::getenv(\"RT64_NO_DUAL_SOURCE_WORKAROUND\") == nullptr;\n    return enabled;\n}\n${RT64_RASTER_SOURCE}")
+        file(WRITE "${RT64_RASTER_PATCHED}.staging" "${RT64_RASTER_SOURCE}")
+        configure_file("${RT64_RASTER_PATCHED}.staging" "${RT64_RASTER_PATCHED}" COPYONLY)
+        get_target_property(RT64_RASTER_SOURCES_LIST rt64 SOURCES)
+        list(TRANSFORM RT64_RASTER_SOURCES_LIST REPLACE "^.*/render/rt64_raster_shader\\.cpp$" "${RT64_RASTER_PATCHED}")
+        list(FIND RT64_RASTER_SOURCES_LIST "${RT64_RASTER_PATCHED}" RT64_RASTER_PATCHED_INDEX)
+        if(RT64_RASTER_PATCHED_INDEX EQUAL -1)
+            message(FATAL_ERROR "Could not substitute the patched rt64_raster_shader.cpp")
+        endif()
+        set_property(TARGET rt64 PROPERTY SOURCES "${RT64_RASTER_SOURCES_LIST}")
     endif()
     add_executable(controls_sprite_compile tools/build/controls_sprite_compile.cpp)
     target_include_directories(controls_sprite_compile PRIVATE "${RT64_ROOT}/src/contrib/stb")
