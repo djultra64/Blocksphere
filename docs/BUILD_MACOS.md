@@ -188,6 +188,26 @@ F11 or Alt+Enter toggles fullscreen. Run with `--help` for other options.
 To assign keys and controller buttons freely, see
 [Custom input mapping](INPUT_MAPPING.md).
 
+## 8. Make an app (optional)
+
+To start the game like any other Mac app, without a Terminal window, build a
+personal app bundle from the finished build:
+
+```bash
+tools/macos/make_app_bundle.sh --install
+```
+
+This creates `.local/Tetrisphere.app` and copies it to `/Applications`
+(leave out `--install` to only create it). The app keeps its ROM, saves,
+settings and `input.ini` in `~/Library/Application Support/Blocksphere`; on
+the first run of the script, the ROM and any files from the build folder's
+`data` folder are copied there. Edit `input.ini` in that folder from then on.
+The game's output goes to `~/Library/Logs/Blocksphere/tetrisphere.log`.
+
+Run the script again after each rebuild to update the app. Your data folder is
+left as it is. The app contains game code recompiled from your ROM, so keep it
+for yourself and do not share it.
+
 ## Reporting problems
 
 If the game crashes while running, run it inside the debugger to get the

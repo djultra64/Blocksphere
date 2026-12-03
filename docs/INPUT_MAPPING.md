@@ -12,6 +12,8 @@ in Options → Controls.
 1. Copy [`input.example.ini`](input.example.ini) to `data/input.ini` beside the
    game executable. For a macOS build that is
    `.local/m1/build-macos/data/input.ini`; create the `data` folder if needed.
+   The macOS app made by `tools/macos/make_app_bundle.sh` reads it from
+   `~/Library/Application Support/Blocksphere/input.ini` instead.
 2. Edit the file. Each line names one N64 input and lists what presses it,
    separated by commas:
 
