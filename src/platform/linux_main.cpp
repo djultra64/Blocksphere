@@ -472,11 +472,17 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
                               SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                               window_width, window_height,
 #ifdef __APPLE__
-                              SDL_WINDOW_METAL | SDL_WINDOW_RESIZABLE |
+                              // No SDL_WINDOW_ALLOW_HIGHDPI: RT64 builds plume
+                              // without Retina support, so it sizes the Metal
+                              // drawable in points. A high-DPI SDL Metal view
+                              // resizes the same drawable in pixels after a
+                              // window change (e.g. fullscreen), leaving the
+                              // game in the top-left quarter of the screen.
+                              SDL_WINDOW_METAL | SDL_WINDOW_RESIZABLE);
 #else
                               SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE |
-#endif
                                   SDL_WINDOW_ALLOW_HIGHDPI);
+#endif
     if (window == nullptr) {
         show_error(SDL_GetError());
         std::exit(70);
