@@ -8,6 +8,7 @@
 //
 // Build and run:
 //   clang++ -fobjc-arc -framework Metal -framework Foundation \
+//       -framework CoreGraphics \
 //       tools/macos/metal_depth_probe.mm -o .local/metal_depth_probe
 //   .local/metal_depth_probe
 
@@ -87,7 +88,13 @@ static std::string describe(unsigned mask) {
 
 int main() {
     @autoreleasepool {
+        // Command-line tools get no default device unless CoreGraphics is
+        // loaded, so fall back to the first device in the list.
         id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+        if (device == nil) {
+            NSArray<id<MTLDevice>> *devices = MTLCopyAllDevices();
+            if (devices.count > 0) device = devices[0];
+        }
         if (device == nil) {
             std::fprintf(stderr, "No Metal device\n");
             return 1;
