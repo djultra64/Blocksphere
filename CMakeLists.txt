@@ -840,13 +840,7 @@ if(MICROCODE_LIVE_ENABLED)
             "#include \"plume_metal.h\"")
         set(PLUME_PATCH_NEW_17
             "#include \"plume_metal.h\"\n#include <tetrisphere/plume_depth_debug.h>")
-        # 18. Do not make depth targets shader-writable (only colour targets can be
-        #     compute resolve targets). PLUME_DEPTH_SHADER_WRITE restores it for testing.
-        set(PLUME_PATCH_OLD_18
-            "if (desc.multisampling.sampleCount == 1 && (usage & MTL::TextureUsageRenderTarget)) {")
-        set(PLUME_PATCH_NEW_18
-            "if (desc.multisampling.sampleCount == 1 && (usage & MTL::TextureUsageRenderTarget) && (!RenderFormatIsDepth(desc.format) || plumeAllowDepthShaderWrite())) {")
-        foreach(PLUME_PATCH_INDEX 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18)
+        foreach(PLUME_PATCH_INDEX 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17)
             string(FIND "${PLUME_METAL_SOURCE}" "${PLUME_PATCH_OLD_${PLUME_PATCH_INDEX}}" PLUME_PATCH_AT)
             if(PLUME_PATCH_AT EQUAL -1)
                 message(FATAL_ERROR "plume_metal.cpp no longer matches macOS compatibility patch ${PLUME_PATCH_INDEX}")

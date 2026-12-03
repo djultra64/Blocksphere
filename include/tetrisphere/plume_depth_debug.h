@@ -57,15 +57,6 @@ static bool plumeForceClearDss() {
     return enabled;
 }
 
-// plume marks every single-sample render target as shader-writable so it can
-// be a compute resolve target. For depth formats that is never needed, and on
-// an Intel Mac depth targets created that way kept none of the 3D draws'
-// depth. PLUME_DEPTH_SHADER_WRITE restores the original usage for testing.
-static bool plumeAllowDepthShaderWrite() {
-    static const bool enabled = std::getenv("PLUME_DEPTH_SHADER_WRITE") != nullptr;
-    return enabled;
-}
-
 static bool plumeDepthAlways() {
     static const bool enabled = std::getenv("PLUME_DEPTH_ALWAYS") != nullptr;
     return enabled;
