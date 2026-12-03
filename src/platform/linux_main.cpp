@@ -645,16 +645,12 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
     // RT64's event-filter userdata dies with its rendering thread. Controller
     // teardown can emit SDL events, so remove the filter before closing devices.
     SDL_SetEventFilter(nullptr, nullptr);
-    controller_ports.close();
-    qa_virtual_controllers.close();
+#ifdef __APPLE__
+    // On macOS, SDL's controller teardown releases IOKit HID objects that a
+    // system dispatch thread can still be releasing, which crashed on quit.
+    // The process ends immediately below, and the system releases windows,
+    // devices and power assertions, so only stop the audio cleanly.
     audio_output.close();
-#ifdef __APPLE__
-    if (metal_view != nullptr) SDL_Metal_DestroyView(metal_view);
-    metal_view = nullptr;
-#endif
-    SDL_DestroyWindow(window);
-    SDL_Quit();
-#ifdef __APPLE__
     // ultramodern's timer thread is detached and never stops. std::exit runs
     // static destructors while it still runs, and on macOS it then crashes on
     // freed timer state. Logs and saves are already flushed and synced, so
@@ -662,6 +658,11 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
     std::fflush(nullptr);
     std::_Exit(0);
 #else
+    controller_ports.close();
+    qa_virtual_controllers.close();
+    audio_output.close();
+    SDL_DestroyWindow(window);
+    SDL_Quit();
     std::exit(0);
 #endif
 }
