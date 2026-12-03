@@ -61,6 +61,9 @@ extern std::atomic<std::uint64_t> tetrisphere_ai_length_caps;
 extern moodycamel::LightweightSemaphore graphics_shutdown_ready;
 
 namespace tetrisphere {
+#ifdef __APPLE__
+void log_macos_metal_layer(void* metal_view);
+#endif
 namespace {
 
 SDL_Window* window = nullptr;
@@ -755,6 +758,9 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
             }
             if (!applied.empty()) std::fflush(stdout);
         }
+#ifdef __APPLE__
+        log_macos_metal_layer(metal_view);
+#endif
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_QUIT) {
                 close_game();

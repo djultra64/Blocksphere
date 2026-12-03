@@ -1129,7 +1129,11 @@ if(MICROCODE_LIVE_ENABLED)
                           tetrisphere_miniz
                           ${TETRISPHERE_SDL_LIBRARIES})
     if(APPLE)
-        target_link_libraries(tetrisphere-m1 PRIVATE "-framework CoreFoundation")
+        target_sources(tetrisphere-m1 PRIVATE src/platform/macos_layer_debug.mm)
+        set_source_files_properties(src/platform/macos_layer_debug.mm PROPERTIES
+            LANGUAGE CXX COMPILE_OPTIONS "-x;objective-c++;-fobjc-arc")
+        target_link_libraries(tetrisphere-m1 PRIVATE "-framework CoreFoundation"
+            "-framework AppKit" "-framework QuartzCore")
     endif()
     add_executable(audio_output_test tests/audio_output_test.cpp
         src/platform/audio_output.cpp)
