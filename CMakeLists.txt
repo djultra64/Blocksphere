@@ -3,7 +3,8 @@ project(tetrisphere_m1 VERSION 1.2.1 LANGUAGES C CXX)
 
 # Packaged Linux executables use only an origin-relative runtime path.
 # Suppress CMake's automatic build-tree paths for every other target.
-if(UNIX AND NOT APPLE)
+if(UNIX)
+    # On macOS the executables find SDL2.framework through @executable_path/lib.
     set(CMAKE_SKIP_RPATH FALSE)
     set(CMAKE_SKIP_BUILD_RPATH TRUE)
 else()
@@ -11,6 +12,15 @@ else()
 endif()
 
 include(CTest)
+
+if(APPLE)
+    # Xcode 13's libc++ (the newest on macOS 11) does not include standard
+    # headers transitively the way newer releases do. Pinned dependencies rely
+    # on that, so pre-include them for every C++ and Objective-C++ source.
+    # This must precede every add_subdirectory() and target in this file.
+    add_compile_options(
+        "$<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-include${CMAKE_SOURCE_DIR}/include/tetrisphere/macos_libcxx_prelude.h>")
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -238,7 +248,14 @@ set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES LANGUAGE CXX)
 if(MSVC)
     set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS "/W0")
 else()
-    set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        # Keep Clang from discarding the recompiled functions when the
+        # generated .c files are compiled as C++ (see the header).
+        set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS
+            "-w;-include${CMAKE_SOURCE_DIR}/include/tetrisphere/clang_recomp_func.h")
+    else()
+        set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
+    endif()
 endif()
 
 file(SHA256 "${CMAKE_SOURCE_DIR}/config/recomp/symbols.toml" TETRISPHERE_MAP_ID)
@@ -274,6 +291,7 @@ set(TETRISPHERE_BUILD_INPUTS
     include/tetrisphere/canonical_trace.h
     include/tetrisphere/guest_trace_hooks.h
     include/tetrisphere/keyboard_state.h
+    include/tetrisphere/input_override.h
     include/tetrisphere/audio_output.h
     include/tetrisphere/audio_length_pacer.h
     include/tetrisphere/diagnostic_log.h
@@ -322,6 +340,7 @@ set(TETRISPHERE_BUILD_INPUTS
     src/platform/canonical_trace.cpp
     src/platform/guest_trace_hooks.cpp
     src/platform/keyboard_state.cpp
+    src/platform/input_override.cpp
     src/platform/audio_output.cpp
     src/platform/diagnostic_log.cpp
     src/platform/linux_ai.cpp
@@ -649,27 +668,40 @@ add_test(NAME rt64_m6_inspector_patch
     COMMAND "${Python3_EXECUTABLE}" -m unittest tests.test_rt64_m6_inspector_patch)
 set_tests_properties(rt64_m6_inspector_patch PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
 
-set(MICROCODE_LIVE_INPUTS
-    TETRISPHERE_RSP_RECOMP_SOURCE
+# The game needs only the RSPRecomp output for the audio microcode. The three
+# emulator captures feed the optional microcode_live diagnostic test.
+set(MICROCODE_CAPTURE_INPUTS
     TETRISPHERE_GRAPHICS_SNAPSHOT
     TETRISPHERE_GRAPHICS_COMMANDS
     TETRISPHERE_AUDIO_SNAPSHOT)
-set(MICROCODE_LIVE_ENABLED TRUE)
-set(MICROCODE_LIVE_INPUT_COUNT 0)
-foreach(INPUT_NAME IN LISTS MICROCODE_LIVE_INPUTS)
+set(MICROCODE_LIVE_ENABLED FALSE)
+if(NOT "${TETRISPHERE_RSP_RECOMP_SOURCE}" STREQUAL "")
+    if(NOT EXISTS "${TETRISPHERE_RSP_RECOMP_SOURCE}")
+        message(FATAL_ERROR "TETRISPHERE_RSP_RECOMP_SOURCE does not exist: ${TETRISPHERE_RSP_RECOMP_SOURCE}")
+    endif()
+    set(MICROCODE_LIVE_ENABLED TRUE)
+endif()
+set(MICROCODE_CAPTURES_ENABLED TRUE)
+set(MICROCODE_CAPTURE_INPUT_COUNT 0)
+foreach(INPUT_NAME IN LISTS MICROCODE_CAPTURE_INPUTS)
     if("${${INPUT_NAME}}" STREQUAL "")
-        set(MICROCODE_LIVE_ENABLED FALSE)
+        set(MICROCODE_CAPTURES_ENABLED FALSE)
     elseif(NOT EXISTS "${${INPUT_NAME}}")
         message(FATAL_ERROR "${INPUT_NAME} does not exist: ${${INPUT_NAME}}")
     else()
-        math(EXPR MICROCODE_LIVE_INPUT_COUNT "${MICROCODE_LIVE_INPUT_COUNT} + 1")
+        math(EXPR MICROCODE_CAPTURE_INPUT_COUNT "${MICROCODE_CAPTURE_INPUT_COUNT} + 1")
     endif()
 endforeach()
-if(MICROCODE_LIVE_INPUT_COUNT GREATER 0 AND NOT MICROCODE_LIVE_ENABLED)
+if(MICROCODE_CAPTURE_INPUT_COUNT GREATER 0 AND NOT MICROCODE_CAPTURES_ENABLED)
     message(FATAL_ERROR
-        "Live microcode diagnostic requires all four private capture/RSP inputs")
+        "The microcode_live diagnostic requires all three private capture inputs")
+endif()
+if(MICROCODE_CAPTURES_ENABLED AND NOT MICROCODE_LIVE_ENABLED)
+    message(FATAL_ERROR
+        "The microcode_live diagnostic also requires TETRISPHERE_RSP_RECOMP_SOURCE")
 endif()
 if(MICROCODE_LIVE_ENABLED)
+  if(MICROCODE_CAPTURES_ENABLED)
     set(MICROCODE_MANIFEST "${CMAKE_SOURCE_DIR}/config/recomp/microcodes.json")
     set(MICROCODE_RECEIPT "${CMAKE_BINARY_DIR}/microcode-input-verification.json")
     execute_process(
@@ -700,12 +732,188 @@ if(MICROCODE_LIVE_ENABLED)
                 --expected-source-identity "${MICROCODE_SOURCE_ID}"
         COMMENT "Verifying exact private microcode inputs"
         VERBATIM)
+  endif()
     set(RT64_STATIC ON CACHE BOOL "Build locked RT64 statically" FORCE)
-    set(RT64_SDL_WINDOW_VULKAN ON CACHE BOOL "Use the host SDL Vulkan window" FORCE)
-    set(NFD_PORTAL ON CACHE BOOL "Use xdg-desktop-portal without GTK headers" FORCE)
+    if(APPLE)
+        # RT64 renders through Metal on macOS and receives the NSWindow and
+        # CAMetalLayer from the host SDL window.
+        set(RT64_SDL_WINDOW_VULKAN OFF CACHE BOOL "Use the host SDL Vulkan window" FORCE)
+    else()
+        set(RT64_SDL_WINDOW_VULKAN ON CACHE BOOL "Use the host SDL Vulkan window" FORCE)
+        set(NFD_PORTAL ON CACHE BOOL "Use xdg-desktop-portal without GTK headers" FORCE)
+    endif()
     set(TETRISPHERE_SAVED_BUILD_TESTING "${BUILD_TESTING}")
     set(BUILD_TESTING OFF)
     add_subdirectory("${RT64_ROOT}" "${CMAKE_BINARY_DIR}/rt64" EXCLUDE_FROM_ALL)
+    if(APPLE)
+        # Compile a patched copy of plume's Metal backend for older macOS,
+        # keeping the pinned RT64 checkout unmodified:
+        # 1. plume enables argument-buffer Tier 2 whenever the GPU reports it,
+        #    but that path calls gpuResourceID, which exists only on macOS 13+.
+        # 2. Timestamp query results are read with NSData mutableBytes.
+        # 3. Partial clears bind their own pipeline and depth state, then
+        #    restore the state cache, so the next draw skips rebinding its
+        #    pipeline and depth state and renders without depth testing.
+        # 4. A pipeline without depth bias leaves its depth-bias fields
+        #    uninitialized, so draws can get a garbage bias that pushes every
+        #    fragment to the same clamped depth and defeats depth testing.
+        set(PLUME_METAL_ORIGINAL "${RT64_ROOT}/src/contrib/plume/plume_metal.cpp")
+        set(PLUME_METAL_PATCHED "${CMAKE_BINARY_DIR}/plume-macos/plume_metal.cpp")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PLUME_METAL_ORIGINAL}")
+        file(READ "${PLUME_METAL_ORIGINAL}" PLUME_METAL_SOURCE)
+        # Each OLD text must occur in the pinned source; all copies are replaced.
+        set(PLUME_PATCH_OLD_1
+            "useArgumentBuffersTier2 = mtl->argumentBuffersSupport() == MTL::ArgumentBuffersTier2;")
+        set(PLUME_PATCH_NEW_1
+            "useArgumentBuffersTier2 = osVersion.majorVersion >= 13 && mtl->argumentBuffersSupport() == MTL::ArgumentBuffersTier2;")
+        # resolveCounterRange can return an immutable NSData (e.g. on Big Sur),
+        # which has no mutableBytes; read it through CoreFoundation instead and
+        # never copy more than it holds.
+        set(PLUME_PATCH_OLD_2
+            "std::memcpy(results.data(), data->mutableBytes(), results.size() * sizeof(uint64_t));")
+        set(PLUME_PATCH_NEW_2
+            "std::fill(results.begin(), results.end(), 0); if (data != nullptr) { const CFDataRef cfData = reinterpret_cast<CFDataRef>(data); const size_t available = size_t(CFDataGetLength(cfData)); std::memcpy(results.data(), CFDataGetBytePtr(cfData), std::min(available, results.size() * sizeof(uint64_t))); }")
+        # After a partial clear, forget what the encoder had bound so the next
+        # draw binds its own pipeline, depth state, viewport and scissor again.
+        set(PLUME_PATCH_OLD_3
+            "stateCache = previousCache;")
+        set(PLUME_PATCH_NEW_3
+            "stateCache = previousCache; stateCache.lastPipelineState = nullptr; stateCache.lastDepthStencilState = nullptr; stateCache.lastCullMode = MTL::CullModeNone; stateCache.lastDepthBias = 0.0f; stateCache.lastDepthBiasClamp = 0.0f; stateCache.lastSlopeScaledDepthBias = 0.0f; stateCache.lastViewports.clear(); stateCache.lastScissors.clear();")
+        set(PLUME_PATCH_OLD_4
+            "state.cullMode = mapCullMode(desc.cullMode);")
+        set(PLUME_PATCH_NEW_4
+            "state.depthBiasConstantFactor = 0.0f; state.depthBiasClamp = 0.0f; state.depthBiasSlopeFactor = 0.0f; state.dynamicDepthBiasEnabled = false; state.cullMode = mapCullMode(desc.cullMode);")
+        # 5-10. Optional depth diagnostics (include/tetrisphere/plume_depth_debug.h),
+        # printed only when the PLUME_DEBUG_DEPTH environment variable is set.
+        set(PLUME_PATCH_OLD_5
+            "state.stencilReference = desc.stencilEnabled ? desc.stencilReference : 0;")
+        set(PLUME_PATCH_NEW_5
+            "state.stencilReference = desc.stencilEnabled ? desc.stencilReference : 0; PLUME_DEPTH_DEBUG_PIPELINE()")
+        set(PLUME_PATCH_OLD_6
+            "activeRenderEncoder = mtl->renderCommandEncoder(renderDescriptor);")
+        set(PLUME_PATCH_NEW_6
+            "PLUME_DEPTH_DEBUG_ENCODER() activeRenderEncoder = mtl->renderCommandEncoder(renderDescriptor);")
+        set(PLUME_PATCH_OLD_7
+            "activeRenderEncoder->setDepthBias(newDepthBias, newSlopeScale, newClamp);")
+        set(PLUME_PATCH_NEW_7
+            "PLUME_DEPTH_DEBUG_BIAS() activeRenderEncoder->setDepthBias(newDepthBias, newSlopeScale, newClamp);")
+        set(PLUME_PATCH_OLD_8
+            "activeRenderEncoder->setViewports(viewportVector.data(), viewportVector.size());")
+        set(PLUME_PATCH_NEW_8
+            "PLUME_DEPTH_DEBUG_VIEWPORT() activeRenderEncoder->setViewports(viewportVector.data(), viewportVector.size());")
+        set(PLUME_PATCH_OLD_9
+            "activeRenderEncoder->setDepthStencilState(activeRenderState->depthStencilState);")
+        set(PLUME_PATCH_NEW_9
+            "PLUME_DEPTH_DEBUG_BIND() activeRenderEncoder->setDepthStencilState(activeRenderState->depthStencilState);")
+        set(PLUME_PATCH_OLD_10
+            "activeRenderEncoder->drawIndexedPrimitives(currentPrimitiveType,")
+        set(PLUME_PATCH_NEW_10
+            "PLUME_DEPTH_DEBUG_DRAW() activeRenderEncoder->drawIndexedPrimitives(currentPrimitiveType,")
+        # 11. Optional experiment: PLUME_FORCE_DEPTH_CLIP disables depth clamping.
+        set(PLUME_PATCH_OLD_11
+            "state.depthClipMode = (desc.depthClipEnabled) ? MTL::DepthClipModeClip : MTL::DepthClipModeClamp;")
+        set(PLUME_PATCH_NEW_11
+            "state.depthClipMode = (desc.depthClipEnabled || plumeForceDepthClip()) ? MTL::DepthClipModeClip : MTL::DepthClipModeClamp;")
+        # 12. Optional depth-buffer readback, printed only with PLUME_DEBUG_DEPTH.
+        set(PLUME_PATCH_OLD_12
+            "activeRenderEncoder->endEncoding();")
+        set(PLUME_PATCH_NEW_12
+            "activeRenderEncoder->endEncoding(); PLUME_DEPTH_DEBUG_READBACK()")
+        set(PLUME_PATCH_OLD_13
+            "activeRenderEncoder->drawPrimitives(activeRenderState->primitiveType,")
+        set(PLUME_PATCH_NEW_13
+            "PLUME_DEPTH_DEBUG_DRAW() activeRenderEncoder->drawPrimitives(activeRenderState->primitiveType,")
+        # 14. Optional experiment: PLUME_DEPTH_ALWAYS makes depth tests always pass.
+        set(PLUME_PATCH_OLD_14
+            "depthStencilDescriptor->setDepthCompareFunction(desc.depthEnabled ? mapCompareFunction(desc.depthFunction) : MTL::CompareFunctionAlways);")
+        set(PLUME_PATCH_NEW_14
+            "depthStencilDescriptor->setDepthCompareFunction((desc.depthEnabled && !plumeDepthAlways()) ? mapCompareFunction(desc.depthFunction) : MTL::CompareFunctionAlways);")
+        # 15-16. Optional experiment: PLUME_DEPTH_CLEAR_HALF clears depth to 0.5.
+        set(PLUME_PATCH_OLD_15
+            "pendingClears.clearValues[depthIndex].depth = depthValue;")
+        set(PLUME_PATCH_NEW_15
+            "pendingClears.clearValues[depthIndex].depth = plumeClearDepth(depthValue);")
+        set(PLUME_PATCH_OLD_16
+            "clearDepths[j] = depthValue;")
+        set(PLUME_PATCH_NEW_16
+            "clearDepths[j] = plumeClearDepth(depthValue);")
+        # 17. Include the diagnostics header after plume's own Metal includes.
+        set(PLUME_PATCH_OLD_17
+            "#include \"plume_metal.h\"")
+        set(PLUME_PATCH_NEW_17
+            "#include \"plume_metal.h\"\n#include <tetrisphere/plume_depth_debug.h>")
+        # 18-19. Mark partial depth (Z) and colour (C) clears in the depth diagnostics.
+        set(PLUME_PATCH_OLD_18
+            "activeRenderEncoder->pushDebugGroup(MTLSTR(\"DepthClear\"));")
+        set(PLUME_PATCH_NEW_18
+            "PLUME_DEPTH_DEBUG_MARK('Z') activeRenderEncoder->pushDebugGroup(MTLSTR(\"DepthClear\"));")
+        set(PLUME_PATCH_OLD_19
+            "activeRenderEncoder->pushDebugGroup(MTLSTR(\"ColorClear\"));")
+        set(PLUME_PATCH_NEW_19
+            "PLUME_DEPTH_DEBUG_MARK('C') activeRenderEncoder->pushDebugGroup(MTLSTR(\"ColorClear\"));")
+        # 20. Intel driver workaround: see PLUME_BLEND_WORKAROUND in plume_depth_debug.h.
+        set(PLUME_PATCH_OLD_20
+            "blendDescriptor->setPixelFormat(mapPixelFormat(desc.renderTargetFormat[i]));")
+        set(PLUME_PATCH_NEW_20
+            "blendDescriptor->setPixelFormat(mapPixelFormat(desc.renderTargetFormat[i]));\n            PLUME_BLEND_WORKAROUND(blendDescriptor, blendDesc, desc)")
+        # 21. Intel driver workaround: see PLUME_HANDLE_PENDING_CLEARS in plume_depth_debug.h.
+        set(PLUME_PATCH_OLD_21
+            "            return;\n        }\n\n        checkActiveRenderEncoder();\n        endActiveRenderEncoder();\n    }")
+        set(PLUME_PATCH_NEW_21
+            "            return;\n        }\n\n        PLUME_HANDLE_PENDING_CLEARS()\n    }")
+        foreach(PLUME_PATCH_INDEX 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21)
+            string(FIND "${PLUME_METAL_SOURCE}" "${PLUME_PATCH_OLD_${PLUME_PATCH_INDEX}}" PLUME_PATCH_AT)
+            if(PLUME_PATCH_AT EQUAL -1)
+                message(FATAL_ERROR "plume_metal.cpp no longer matches macOS compatibility patch ${PLUME_PATCH_INDEX}")
+            endif()
+            string(REPLACE "${PLUME_PATCH_OLD_${PLUME_PATCH_INDEX}}" "${PLUME_PATCH_NEW_${PLUME_PATCH_INDEX}}"
+                PLUME_METAL_SOURCE "${PLUME_METAL_SOURCE}")
+        endforeach()
+        set(PLUME_METAL_SOURCE "#include <CoreFoundation/CoreFoundation.h>\n#include <algorithm>\n${PLUME_METAL_SOURCE}")
+        # Write via a staging file so the copy (and plume) only rebuilds on change.
+        file(WRITE "${PLUME_METAL_PATCHED}.staging" "${PLUME_METAL_SOURCE}")
+        configure_file("${PLUME_METAL_PATCHED}.staging" "${PLUME_METAL_PATCHED}" COPYONLY)
+        get_target_property(PLUME_SOURCES_LIST plume SOURCES)
+        list(TRANSFORM PLUME_SOURCES_LIST REPLACE "^plume_metal\\.cpp$" "${PLUME_METAL_PATCHED}")
+        list(TRANSFORM PLUME_SOURCES_LIST REPLACE "^.*/plume_metal\\.cpp$" "${PLUME_METAL_PATCHED}")
+        list(REMOVE_DUPLICATES PLUME_SOURCES_LIST)
+        list(FIND PLUME_SOURCES_LIST "${PLUME_METAL_PATCHED}" PLUME_PATCHED_INDEX)
+        if(PLUME_PATCHED_INDEX EQUAL -1)
+            message(FATAL_ERROR "Could not substitute the patched plume_metal.cpp")
+        endif()
+        set_property(TARGET plume PROPERTY SOURCES "${PLUME_SOURCES_LIST}")
+        target_include_directories(plume PRIVATE "${RT64_ROOT}/src/contrib/plume" "${CMAKE_SOURCE_DIR}/include")
+
+        # Patched copy of RT64's raster shader setup: Intel Mac GPU drivers
+        # (seen on Iris Plus, macOS 11) store no depth from a draw whose
+        # fragment shader has a second colour output and a discard unless the
+        # blending reads that second output. RT64's 3D shaders have both, but
+        # only blend through the second output when alpha blending. When they
+        # do not alpha blend, the shader sets that output to 1, so blending
+        # with SRC1_ALPHA / INV_SRC1_ALPHA leaves the colour unchanged and
+        # keeps the depth. RT64_NO_DUAL_SOURCE_WORKAROUND turns this off.
+        set(RT64_RASTER_ORIGINAL "${RT64_ROOT}/src/render/rt64_raster_shader.cpp")
+        set(RT64_RASTER_PATCHED "${CMAKE_BINARY_DIR}/rt64-macos/rt64_raster_shader.cpp")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${RT64_RASTER_ORIGINAL}")
+        file(READ "${RT64_RASTER_ORIGINAL}" RT64_RASTER_SOURCE)
+        set(RT64_RASTER_OLD "if (c.alphaBlend) {")
+        set(RT64_RASTER_NEW "if (c.alphaBlend || rt64MacDualSourceWorkaround()) {")
+        string(FIND "${RT64_RASTER_SOURCE}" "${RT64_RASTER_OLD}" RT64_RASTER_AT)
+        if(RT64_RASTER_AT EQUAL -1)
+            message(FATAL_ERROR "rt64_raster_shader.cpp no longer matches the macOS depth workaround")
+        endif()
+        string(REPLACE "${RT64_RASTER_OLD}" "${RT64_RASTER_NEW}" RT64_RASTER_SOURCE "${RT64_RASTER_SOURCE}")
+        set(RT64_RASTER_SOURCE "#include <cstdlib>\nstatic bool rt64MacDualSourceWorkaround() {\n    static const bool enabled = std::getenv(\"RT64_NO_DUAL_SOURCE_WORKAROUND\") == nullptr;\n    return enabled;\n}\n${RT64_RASTER_SOURCE}")
+        file(WRITE "${RT64_RASTER_PATCHED}.staging" "${RT64_RASTER_SOURCE}")
+        configure_file("${RT64_RASTER_PATCHED}.staging" "${RT64_RASTER_PATCHED}" COPYONLY)
+        get_target_property(RT64_RASTER_SOURCES_LIST rt64 SOURCES)
+        list(TRANSFORM RT64_RASTER_SOURCES_LIST REPLACE "^.*/render/rt64_raster_shader\\.cpp$" "${RT64_RASTER_PATCHED}")
+        list(FIND RT64_RASTER_SOURCES_LIST "${RT64_RASTER_PATCHED}" RT64_RASTER_PATCHED_INDEX)
+        if(RT64_RASTER_PATCHED_INDEX EQUAL -1)
+            message(FATAL_ERROR "Could not substitute the patched rt64_raster_shader.cpp")
+        endif()
+        set_property(TARGET rt64 PROPERTY SOURCES "${RT64_RASTER_SOURCES_LIST}")
+    endif()
     add_executable(controls_sprite_compile tools/build/controls_sprite_compile.cpp)
     target_include_directories(controls_sprite_compile PRIVATE "${RT64_ROOT}/src/contrib/stb")
     set(CONTROLS_SPRITE_HEADER "${CMAKE_BINARY_DIR}/controls_sprite_data.h")
@@ -771,6 +979,11 @@ if(MICROCODE_LIVE_ENABLED)
             "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64/SDL2.lib"
             "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64/SDL2main.lib")
     else()
+        if(APPLE)
+            # RT64 finds SDL2 in its own directory scope; repeat the lookup so
+            # SDL2_INCLUDE_DIRS and the SDL2::SDL2 target exist here as well.
+            find_package(SDL2 REQUIRED)
+        endif()
         set(TETRISPHERE_SDL_INCLUDE_DIRS ${SDL2_INCLUDE_DIRS})
         set(TETRISPHERE_SDL_LIBRARIES ${SDL2_LIBRARIES})
     endif()
@@ -783,6 +996,7 @@ if(MICROCODE_LIVE_ENABLED)
             PROPERTY COMPILE_OPTIONS
             "/pathmap:${TETRISPHERE_RSP_SOURCE_DIRECTORY}=generated/rsp")
     endif()
+  if(MICROCODE_CAPTURES_ENABLED)
     add_executable(microcode_live_test
         tests/microcode_contract_test.cpp
         tests/rt64_host_stubs.cpp
@@ -828,6 +1042,7 @@ if(MICROCODE_LIVE_ENABLED)
             "${TETRISPHERE_GRAPHICS_COMMANDS}"
             "${TETRISPHERE_AUDIO_SNAPSHOT}")
     set_tests_properties(microcode_live PROPERTIES TIMEOUT 15)
+  endif()
 
     add_executable(tetrisphere-m1
         src/diagnostic/main.cpp
@@ -861,6 +1076,7 @@ if(MICROCODE_LIVE_ENABLED)
         src/platform/canonical_trace.cpp
         src/platform/guest_trace_hooks.cpp
         src/platform/keyboard_state.cpp
+        src/platform/input_override.cpp
         src/platform/audio_output.cpp
         src/platform/diagnostic_log.cpp
         src/platform/input_mapping.cpp
@@ -920,9 +1136,16 @@ if(MICROCODE_LIVE_ENABLED)
     target_link_libraries(tetrisphere-m1 PRIVATE ultramodern rt64
                           tetrisphere_miniz
                           ${TETRISPHERE_SDL_LIBRARIES})
+    if(APPLE)
+        target_sources(tetrisphere-m1 PRIVATE src/platform/macos_layer_debug.mm)
+        set_source_files_properties(src/platform/macos_layer_debug.mm PROPERTIES
+            LANGUAGE CXX COMPILE_OPTIONS "-x;objective-c++;-fobjc-arc")
+        target_link_libraries(tetrisphere-m1 PRIVATE "-framework CoreFoundation"
+            "-framework AppKit" "-framework QuartzCore")
+    endif()
     add_executable(audio_output_test tests/audio_output_test.cpp
         src/platform/audio_output.cpp)
-    if(NOT WIN32)
+    if(NOT WIN32 AND NOT APPLE)
         find_path(TETRISPHERE_AUDIO_SDL_INCLUDE SDL.h
             HINTS "/home/linuxbrew/.linuxbrew/include" PATH_SUFFIXES SDL2)
         find_library(TETRISPHERE_AUDIO_SDL_LIBRARY SDL2
@@ -952,11 +1175,14 @@ if(MICROCODE_LIVE_ENABLED)
             BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN/lib")
         set_target_properties(tetrisphere-config PROPERTIES
             BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN/lib")
+    elseif(APPLE)
+        set_target_properties(tetrisphere-m1 tetrisphere-config PROPERTIES
+            BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "@executable_path/lib")
     endif()
     if(WIN32)
         target_link_directories(tetrisphere-config PRIVATE
             "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64")
-    else()
+    elseif(NOT APPLE)
         find_path(TETRISPHERE_CONFIG_SDL_INCLUDE SDL.h
             HINTS "/home/linuxbrew/.linuxbrew/include" PATH_SUFFIXES SDL2)
         find_library(TETRISPHERE_CONFIG_SDL_LIBRARY SDL2
@@ -998,6 +1224,9 @@ if(MICROCODE_LIVE_ENABLED)
         if(MSVC)
             target_compile_options(blocksphere-launcher PRIVATE /utf-8)
         endif()
+    elseif(APPLE)
+        set_target_properties(blocksphere-launcher PROPERTIES
+            BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "@executable_path/lib")
     else()
         set_target_properties(blocksphere-launcher PROPERTIES
             BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN/lib")
@@ -1012,6 +1241,32 @@ if(MICROCODE_LIVE_ENABLED)
             "${CMAKE_SOURCE_DIR}/assets/branding/tetrisphere-official-icon.png"
             "$<TARGET_FILE_DIR:blocksphere-launcher>/launcher-assets/icon.png"
         VERBATIM)
+    if(APPLE)
+        # Bundle the official SDL2.framework next to each executable so the
+        # build folder runs without Homebrew. SDL2_DIR points at the
+        # framework's Resources/CMake directory (see docs/BUILD_MACOS.md).
+        set(TETRISPHERE_SDL2_FRAMEWORK "" CACHE PATH "SDL2.framework to copy beside the macOS executables")
+        if(NOT TETRISPHERE_SDL2_FRAMEWORK AND SDL2_DIR)
+            get_filename_component(TETRISPHERE_SDL2_FRAMEWORK "${SDL2_DIR}/../.." ABSOLUTE)
+        endif()
+        if(NOT EXISTS "${TETRISPHERE_SDL2_FRAMEWORK}/Versions/A/SDL2")
+            # A Homebrew (or other dylib) SDL2 was found instead. Its install
+            # name is absolute, so the executables run from the build folder
+            # but depend on that installation staying in place.
+            message(WARNING "SDL2.framework not found; using the SDL2 found at "
+                "${SDL2_DIR}. The build will depend on that installation.")
+            set(TETRISPHERE_SDL2_FRAMEWORK "")
+        endif()
+    endif()
+    if(APPLE AND TETRISPHERE_SDL2_FRAMEWORK)
+        foreach(TETRISPHERE_MAC_TARGET tetrisphere-m1 tetrisphere-config blocksphere-launcher)
+            add_custom_command(TARGET ${TETRISPHERE_MAC_TARGET} POST_BUILD
+                COMMAND /bin/mkdir -p "$<TARGET_FILE_DIR:${TETRISPHERE_MAC_TARGET}>/lib"
+                COMMAND /usr/bin/rsync -a --delete "${TETRISPHERE_SDL2_FRAMEWORK}/"
+                    "$<TARGET_FILE_DIR:${TETRISPHERE_MAC_TARGET}>/lib/SDL2.framework/"
+                VERBATIM)
+        endforeach()
+    endif()
     add_test(NAME portable_data
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/portable_data_test.py"
                 $<TARGET_FILE:tetrisphere-config> "${CMAKE_CURRENT_BINARY_DIR}")
@@ -1037,17 +1292,20 @@ if(MICROCODE_LIVE_ENABLED)
     add_executable(qa_virtual_controllers_test tests/qa_virtual_controllers_test.cpp
         src/platform/qa_virtual_controllers.cpp src/platform/controller_ports.cpp)
     add_executable(port_input_test tests/port_input_test.cpp
-        src/platform/port_input.cpp)
+        src/platform/port_input.cpp src/platform/input_override.cpp)
     add_executable(canonical_trace_test tests/canonical_trace_test.cpp
         src/platform/canonical_trace.cpp)
     add_executable(guest_trace_hooks_test tests/guest_trace_hooks_test.cpp
         src/platform/guest_trace_hooks.cpp src/platform/canonical_trace.cpp)
     add_executable(rt64_graphics_config_test tests/rt64_graphics_config_test.cpp)
+    add_executable(input_override_test tests/input_override_test.cpp
+        src/platform/input_override.cpp)
     add_executable(keyboard_state_test tests/keyboard_state_test.cpp
-        src/platform/keyboard_state.cpp src/platform/input_mapping.cpp)
+        src/platform/keyboard_state.cpp src/platform/input_mapping.cpp
+        src/platform/input_override.cpp)
     foreach(INPUT_TARGET controller_mappings_test controller_slot_test controller_ports_test
             qa_virtual_controllers_test
-            port_input_test keyboard_state_test)
+            port_input_test keyboard_state_test input_override_test)
         target_include_directories(${INPUT_TARGET} PRIVATE "${CMAKE_SOURCE_DIR}/include"
             ${TETRISPHERE_SDL_INCLUDE_DIRS} ${TETRISPHERE_CONFIG_SDL_INCLUDE})
     endforeach()
@@ -1070,6 +1328,16 @@ if(MICROCODE_LIVE_ENABLED)
     target_link_libraries(controller_slot_test PRIVATE ${TETRISPHERE_SDL_LIBRARIES})
     target_link_libraries(controller_ports_test PRIVATE ${TETRISPHERE_SDL_LIBRARIES})
     target_link_libraries(qa_virtual_controllers_test PRIVATE ${TETRISPHERE_SDL_LIBRARIES})
+    # input_override.cpp resolves key and controller names through SDL.
+    foreach(INPUT_TARGET port_input_test keyboard_state_test input_override_test)
+        target_link_libraries(${INPUT_TARGET} PRIVATE ${TETRISPHERE_SDL_LIBRARIES})
+        if(WIN32)
+            target_link_directories(${INPUT_TARGET} PRIVATE
+                "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64")
+        else()
+            target_link_libraries(${INPUT_TARGET} PRIVATE "${TETRISPHERE_CONFIG_SDL_LIBRARY}")
+        endif()
+    endforeach()
     if(WIN32)
         target_link_directories(controller_slot_test PRIVATE
             "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64")
@@ -1095,8 +1363,11 @@ if(MICROCODE_LIVE_ENABLED)
     add_test(NAME guest_trace_hooks COMMAND guest_trace_hooks_test)
     add_test(NAME rt64_graphics_config COMMAND rt64_graphics_config_test)
     add_test(NAME keyboard_focus_loss COMMAND keyboard_state_test)
-    add_dependencies(tetrisphere-m1 verify_n64modernruntime verify_rt64
-                     verify_microcode_inputs)
+    add_test(NAME input_override_mapping COMMAND input_override_test)
+    add_dependencies(tetrisphere-m1 verify_n64modernruntime verify_rt64)
+    if(TARGET verify_microcode_inputs)
+        add_dependencies(tetrisphere-m1 verify_microcode_inputs)
+    endif()
     if(NOT MSVC)
         target_compile_options(tetrisphere-m1 PRIVATE -Wall -Wextra -Wpedantic -msse4.1)
         set_source_files_properties("${TETRISPHERE_RSP_RECOMP_SOURCE}"
@@ -1133,8 +1404,10 @@ if(MICROCODE_LIVE_ENABLED)
     if(WIN32)
         # RT64's Windows target also exports the legacy bare SDL2 library
         # names. Make their pinned vendored directory visible to consumers.
-        target_link_directories(microcode_live_test PRIVATE
-            "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64")
+        if(TARGET microcode_live_test)
+            target_link_directories(microcode_live_test PRIVATE
+                "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64")
+        endif()
         target_link_directories(tetrisphere-m1 PRIVATE
             "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64")
         add_custom_command(TARGET tetrisphere-m1 POST_BUILD

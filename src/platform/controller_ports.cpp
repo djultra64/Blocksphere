@@ -26,6 +26,13 @@ ControllerSample read_sample(SDL_GameController* controller) {
     result.left_y = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTY);
     result.trigger_left = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
     result.trigger_right = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
+    for (int id = 0; id < SDL_CONTROLLER_BUTTON_MAX && id < 32; ++id) {
+        if (button(static_cast<SDL_GameControllerButton>(id))) result.raw_buttons |= 1u << id;
+    }
+    for (int axis = 0; axis < SDL_CONTROLLER_AXIS_MAX; ++axis) {
+        result.raw_axes[axis] = SDL_GameControllerGetAxis(controller,
+                                                          static_cast<SDL_GameControllerAxis>(axis));
+    }
     return result;
 }
 } // namespace

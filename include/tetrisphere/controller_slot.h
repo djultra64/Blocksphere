@@ -2,6 +2,7 @@
 
 #include <SDL.h>
 
+#include <array>
 #include <cstdint>
 #include <mutex>
 #include <string>
@@ -25,6 +26,10 @@ struct ControllerSample {
     std::int16_t left_y = 0;
     std::int16_t trigger_left = 0;
     std::int16_t trigger_right = 0;
+    // Every SDL controller button (bit = SDL_GameControllerButton) and axis,
+    // for the optional input.ini remapping.
+    std::uint32_t raw_buttons = 0;
+    std::array<std::int16_t, SDL_CONTROLLER_AXIS_MAX> raw_axes{};
 };
 
 class ControllerSlot {

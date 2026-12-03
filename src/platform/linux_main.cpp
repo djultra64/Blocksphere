@@ -4,6 +4,7 @@
 #include "tetrisphere/controller_ports.h"
 #include "tetrisphere/controller_mappings.h"
 #include "tetrisphere/keyboard_state.h"
+#include "tetrisphere/input_override.h"
 #include "tetrisphere/port_input.h"
 #include "tetrisphere/qa_virtual_controllers.h"
 #include "tetrisphere/audio_output.h"
@@ -28,7 +29,14 @@
 #include "xxhash.h"
 
 #include <SDL.h>
+#ifdef __APPLE__
+#include <CoreFoundation/CoreFoundation.h>
+#include <SDL_metal.h>
+#include <SDL_syswm.h>
+#include <thread>
+#else
 #include <SDL_vulkan.h>
+#endif
 #ifdef _WIN32
 #include <SDL_syswm.h>
 #endif
@@ -54,9 +62,23 @@ extern std::atomic<std::uint64_t> tetrisphere_ai_length_caps;
 extern moodycamel::LightweightSemaphore graphics_shutdown_ready;
 
 namespace tetrisphere {
+#ifdef __APPLE__
+void log_macos_metal_layer(void* metal_view);
+#endif
 namespace {
 
 SDL_Window* window = nullptr;
+#ifdef __APPLE__
+SDL_MetalView metal_view = nullptr;
+#endif
+
+void get_drawable_size(int* width, int* height) {
+#ifdef __APPLE__
+    SDL_Metal_GetDrawableSize(window, width, height);
+#else
+    SDL_Vulkan_GetDrawableSize(window, width, height);
+#endif
+}
 ControllerPorts controller_ports;
 QaVirtualControllers qa_virtual_controllers;
 bool qa_controllers_active = false;
@@ -122,7 +144,7 @@ bool enter_fullscreen(const char*& kind) {
             SDL_DisplayMode applied{};
             int drawable_width = 0;
             int drawable_height = 0;
-            SDL_Vulkan_GetDrawableSize(window, &drawable_width, &drawable_height);
+            get_drawable_size(&drawable_width, &drawable_height);
             exact_uhd = SDL_GetWindowDisplayIndex(window) == selected_display &&
                 SDL_GetCurrentDisplayMode(selected_display, &applied) == 0 &&
                 applied.w == 3840 && applied.h == 2160 &&
@@ -144,7 +166,7 @@ void report_graphics_surface(const char* fullscreen_kind) {
     int drawable_width = 0;
     int drawable_height = 0;
     SDL_GetWindowSize(window, &actual_window_width, &actual_window_height);
-    SDL_Vulkan_GetDrawableSize(window, &drawable_width, &drawable_height);
+    get_drawable_size(&drawable_width, &drawable_height);
     SDL_DisplayMode active_display{};
     const int display_index = SDL_GetWindowDisplayIndex(window);
     if (display_index >= 0) SDL_GetCurrentDisplayMode(display_index, &active_display);
@@ -394,6 +416,16 @@ unsigned linux_audio_drain_wait_budget_ms() {
 void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
                                const RunOptions& run_options) {
     initialize_controller_mappings();
+    initialize_input_override();
+#ifdef __APPLE__
+    // SDL's HIDAPI controller drivers read raw USB reports into a buffer sized
+    // from the device's declared maximum report size. Generic controllers can
+    // send larger reports, and macOS then writes past that buffer, corrupting
+    // memory (seen as random crashes at startup and quit). macOS's own
+    // controller support does not have this problem. The SDL_JOYSTICK_HIDAPI
+    // environment variable still overrides this.
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0");
+#endif
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) {
         show_error(SDL_GetError());
         std::exit(70);
@@ -453,8 +485,21 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
     window = SDL_CreateWindow("Tetrisphere",
                               SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                               window_width, window_height,
+#ifdef __APPLE__
+                              // No SDL_WINDOW_ALLOW_HIGHDPI: RT64 builds plume
+                              // without Retina support, so it sizes the Metal
+                              // drawable in points. A high-DPI SDL Metal view
+                              // resizes the same drawable in pixels after a
+                              // window change (e.g. fullscreen), leaving the
+                              // game in the top-left quarter of the screen.
+                              // TETRISPHERE_MAC_HIGHDPI=1 restores it, to compare.
+                              SDL_WINDOW_METAL | SDL_WINDOW_RESIZABLE |
+                                  (std::getenv("TETRISPHERE_MAC_HIGHDPI") != nullptr
+                                       ? SDL_WINDOW_ALLOW_HIGHDPI : 0));
+#else
                               SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE |
                                   SDL_WINDOW_ALLOW_HIGHDPI);
+#endif
     if (window == nullptr) {
         show_error(SDL_GetError());
         std::exit(70);
@@ -507,6 +552,8 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
     std::fprintf(stdout,
 #ifdef _WIN32
                  "{\"event\":\"native_windows_started\",\"run_id\":\"%s\",\"backend\":\"rt64-vulkan\","
+#elif defined(__APPLE__)
+                 "{\"event\":\"native_macos_started\",\"run_id\":\"%s\",\"backend\":\"rt64-metal\","
 #else
                  "{\"event\":\"native_linux_started\",\"run_id\":\"%s\",\"backend\":\"rt64-vulkan\","
 #endif
@@ -524,7 +571,11 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
         ? ultramodern::renderer::WindowMode::Fullscreen
         : ultramodern::renderer::WindowMode::Windowed;
     graphics.hr_option = ultramodern::renderer::HUDRatioMode::Original;
+#ifdef __APPLE__
+    graphics.api_option = ultramodern::renderer::GraphicsApi::Metal;
+#else
     graphics.api_option = ultramodern::renderer::GraphicsApi::Vulkan;
+#endif
     graphics.ar_option = active_settings.graphics.aspect == GraphicsAspect::Expand16x9
         ? ultramodern::renderer::AspectRatio::Manual
         : ultramodern::renderer::AspectRatio::Original;
@@ -562,6 +613,39 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
     ultramodern::renderer::WindowHandle native_window{
         window_info.info.win.window, GetCurrentThreadId()};
     ultramodern::preinit(rdram, native_window);
+#elif defined(__APPLE__)
+    // RT64's Metal backend draws into the CAMetalLayer of an SDL Metal view
+    // and reads refresh/size information from the owning NSWindow.
+    SDL_SysWMinfo window_info{};
+    SDL_VERSION(&window_info.version);
+    if (SDL_GetWindowWMInfo(window, &window_info) != SDL_TRUE) {
+        show_error(SDL_GetError());
+        std::exit(70);
+    }
+    metal_view = SDL_Metal_CreateView(window);
+    if (metal_view == nullptr) {
+        show_error(SDL_GetError());
+        std::exit(70);
+    }
+    ultramodern::renderer::WindowHandle native_window{
+        window_info.info.cocoa.window, SDL_Metal_GetLayer(metal_view)};
+    // ultramodern::preinit blocks until the graphics thread has created the
+    // RT64 device. RT64's Metal backend reads the NSWindow's size and refresh
+    // rate with dispatch_sync on the main queue during that setup, so blocking
+    // the main thread here deadlocks. Run preinit on a helper thread while the
+    // main thread keeps its run loop (and thus the main queue) serviced.
+    std::atomic_bool preinit_done{false};
+    std::thread preinit_thread([&] {
+        ultramodern::preinit(rdram, native_window);
+        preinit_done.store(true);
+    });
+    while (!preinit_done.load()) {
+        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, true);
+    }
+    preinit_thread.join();
+    // preinit marks its calling thread as the game's entrypoint thread; the
+    // game entrypoint itself still runs on this (main) thread.
+    ultramodern::set_entrypoint_thread();
 #else
     ultramodern::preinit(rdram, window);
 #endif
@@ -575,12 +659,26 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
     // RT64's event-filter userdata dies with its rendering thread. Controller
     // teardown can emit SDL events, so remove the filter before closing devices.
     SDL_SetEventFilter(nullptr, nullptr);
+#ifdef __APPLE__
+    // On macOS, SDL's controller teardown releases IOKit HID objects that a
+    // system dispatch thread can still be releasing, which crashed on quit.
+    // The process ends immediately below, and the system releases windows,
+    // devices and power assertions, so only stop the audio cleanly.
+    audio_output.close();
+    // ultramodern's timer thread is detached and never stops. std::exit runs
+    // static destructors while it still runs, and on macOS it then crashes on
+    // freed timer state. Logs and saves are already flushed and synced, so
+    // flush stdio and end the process without running static destructors.
+    std::fflush(nullptr);
+    std::_Exit(0);
+#else
     controller_ports.close();
     qa_virtual_controllers.close();
     audio_output.close();
     SDL_DestroyWindow(window);
     SDL_Quit();
     std::exit(0);
+#endif
 }
 
 [[noreturn]] void run_linux_event_loop() {
@@ -671,7 +769,11 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
             }
             if (!applied.empty()) std::fflush(stdout);
         }
+#ifdef __APPLE__
+        log_macos_metal_layer(metal_view);
+#endif
         while (SDL_PollEvent(&event)) {
+            log_input_event_names(event);
             if (event.type == SDL_QUIT) {
                 close_game();
             }
