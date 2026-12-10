@@ -2,6 +2,10 @@
   <img src="assets/branding/blocksphere-banner.png" alt="Blocksphere" width="820">
 </p>
 
+<p align="center">
+  <a href="https://recomplauncher.com"><img src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" alt="Get it on RecompLauncher" height="56"></a>
+</p>
+
 > This project was created with AI assistance. If that's not your cup of tea, feel free to move along.
 
 # Blocksphere
