@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://recomplauncher.com"><img src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" alt="Get it on RecompLauncher" height="56"></a>
+  <a href="https://recomplauncher.com/game/blocksphere"><img src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" alt="Get it on RecompLauncher" height="56"></a>
 </p>
 
 > This project was created with AI assistance. If that's not your cup of tea, feel free to move along.
@@ -30,7 +30,7 @@ AI is one of the tools I use throughout this process. The goal is to learn throu
 
 **Blocksphere 1.2.2 is available for Linux and Windows.** [Download Blocksphere](https://github.com/djultra64/Blocksphere/releases/latest). Share bug reports and suggestions through [GitHub Issues](https://github.com/djultra64/Blocksphere/issues).
 
-**How to play:** you need your own unmodified **Tetrisphere USA ROM (NTPE, revision 0)** as `.z64`, `.v64`, `.n64` or `.zip`. Install Blocksphere from [RecompLauncher](https://recomplauncher.com) and drop the ROM on its setup screen, or extract a release and pick the ROM when the game asks for it.
+**How to play:** you need your own unmodified **Tetrisphere USA ROM (NTPE, revision 0)** as `.z64`, `.v64`, `.n64` or `.zip`. Install Blocksphere from [RecompLauncher](https://recomplauncher.com/game/blocksphere) and drop the ROM on its setup screen, or extract a release and pick the ROM when the game asks for it.
 
 ## What's new in 1.2.2
 
