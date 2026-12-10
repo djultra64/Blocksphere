@@ -8,7 +8,7 @@
 - Windows no longer needs the Visual C++ Redistributable; the runtime files are included.
 - Linux runs on glibc 2.35 or newer, including Ubuntu 22.04 and the Steam Deck, with SDL2
   included. A single-file AppImage is also available.
-- Paths with accented letters, such as `C:\Users\José`, work on Windows.
+- Paths with accented letters, such as a `Juegos José` folder, work on Windows.
 - The game keeps logs for its last ten runs in `data/diagnostics/`. Attach the newest one to bug
   reports.
 

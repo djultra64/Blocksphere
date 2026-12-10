@@ -35,7 +35,7 @@ order and change each path in place; never keep the old place listed.
 | `RECOMPLAUNCHER_PAD` | Chooses Xbox or PlayStation prompts for pads whose name does not identify their family, such as Steam's virtual gamepad, for the whole session. A recognised Xbox, PlayStation or Nintendo name always wins, so Nintendo prompts and the A/B, X/Y swap are kept. | `src/platform/input_mapping.cpp` |
 
 On Windows the game and configurator embed a manifest that selects the UTF-8 code page, so
-command-line paths and `RECOMPLAUNCHER_DATA` with non-ASCII characters (`C:\Users\José\…`)
+command-line paths and `RECOMPLAUNCHER_DATA` with non-ASCII characters (for example a `Juegos José` folder)
 reach the game intact.
 
 Data folder order, for every program in the package:
