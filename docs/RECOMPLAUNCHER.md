@@ -114,4 +114,6 @@ Each release has one file per system, named by `tools/qa/package_m6.py`:
   Standards prefer a readable TOML, INI or JSON settings file.
 - Check every Windows package on a clean Windows installation without the Visual C++
   Redistributable before saying it is not needed.
-- Keep `system.linux.glibc` equal to the glibc of the container the Linux release is built in.
+- `system.linux.glibc` is `2.35` because 1.2.2 is built in `ubuntu:22.04`, with SDL2 2.30.12
+  built from source there (Jammy's own SDL2 is too old for the controller tests). Change it if
+  the build base changes.
