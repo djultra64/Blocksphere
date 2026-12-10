@@ -13,6 +13,7 @@
 #include "tetrisphere/rt64_context.h"
 #include "tetrisphere/menu_language.h"
 #include "tetrisphere/run_options.h"
+#include "tetrisphere/recomplauncher.h"
 #include "tetrisphere/run_identity.h"
 #include "tetrisphere/runtime.h"
 #include "tetrisphere/settings_store.h"
@@ -394,6 +395,11 @@ unsigned linux_audio_drain_wait_budget_ms() {
 void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
                                const RunOptions& run_options) {
     initialize_controller_mappings();
+    // RecompLauncher names the pad the player uses. It only refines pads whose
+    // name does not reveal their family (e.g. Steam's virtual gamepad); a
+    // recognised Xbox, PlayStation or Nintendo name always wins.
+    if (const auto hint = launcher_pad_family(std::getenv("RECOMPLAUNCHER_PAD")))
+        set_unrecognized_controller_family(*hint);
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) {
         show_error(SDL_GetError());
         std::exit(70);
@@ -425,8 +431,15 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
     }
     persisted_settings=active_settings;
     initialize_pc_settings(persisted_settings);
-    if (run_options.fullscreen) {
-        active_settings.graphics.window_mode = *run_options.fullscreen
+    // Explicit options win; otherwise RecompLauncher's Big Picture mode starts
+    // full screen for this run without changing the saved preference.
+    const auto fullscreen_request = run_options.fullscreen
+        ? run_options.fullscreen
+        : (launched_by_recomplauncher()
+               ? recomplauncher_fullscreen_request(std::getenv("RECOMPLAUNCHER_MODE"))
+               : std::nullopt);
+    if (fullscreen_request) {
+        active_settings.graphics.window_mode = *fullscreen_request
             ? GraphicsWindowMode::Fullscreen : GraphicsWindowMode::Windowed;
     }
     set_controller_bindings(active_settings.bindings);
@@ -434,8 +447,11 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
     active_family.store(ControllerFamily::Keyboard);
     const auto timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
+    // One JSON-lines .log per run; launchers attach the newest one to crash
+    // reports. Keep the last few runs only.
+    prune_diagnostic_logs(user_path / "diagnostics", kDiagnosticLogsKept - 1);
     const auto diagnostic_path = user_path / "diagnostics" /
-        (std::to_string(timestamp) + "-" + run_id() + ".jsonl");
+        (std::to_string(timestamp) + "-" + run_id() + ".log");
     std::string diagnostic_error;
     if (!diagnostic_log().start(diagnostic_path, run_id(), TETRISPHERE_BUILD_ID,
                                 rom_sha256, active_settings, diagnostic_error)) {

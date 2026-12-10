@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <vector>
 
 namespace tetrisphere {
 namespace {
@@ -88,6 +89,24 @@ void DiagnosticLog::audio(const char* status) {
 DiagnosticLog& diagnostic_log() {
     static DiagnosticLog value;
     return value;
+}
+
+void prune_diagnostic_logs(const std::filesystem::path& directory, std::size_t keep) {
+    std::vector<std::filesystem::path> logs;
+    std::error_code ec;
+    std::filesystem::directory_iterator it(directory, ec), end;
+    for (; !ec && it != end; it.increment(ec)) {
+        std::error_code file_error;
+        if (!it->is_regular_file(file_error) || file_error) continue;
+        const auto extension = it->path().extension();
+        if (extension == ".log" || extension == ".jsonl") logs.push_back(it->path());
+    }
+    if (logs.size() <= keep) return;
+    std::sort(logs.begin(), logs.end());
+    for (std::size_t index = 0; index < logs.size() - keep; ++index) {
+        std::error_code remove_error;
+        std::filesystem::remove(logs[index], remove_error);
+    }
 }
 
 } // namespace tetrisphere

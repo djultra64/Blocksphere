@@ -10,6 +10,8 @@ enum class PresentationFilter { Nearest, Linear, Pixel };
 struct RunOptions {
     bool valid = true;
     bool help = false;
+    // Import and validate the ROM into the data folder, then exit (setup step).
+    bool prepare = false;
     std::string error;
     std::string rom_path;
     std::optional<bool> fullscreen;

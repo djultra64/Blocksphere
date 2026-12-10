@@ -39,5 +39,31 @@ int main() {
         const auto options = parse_run_options(3, argv);
         assert(!options.valid && options.error.find("ROM") != std::string::npos);
     }
+    {
+        const char* argv[] = {"tetrisphere", "--prepare", "--game=C:\\Games\\Tetrisphere (USA).zip"};
+        const auto options = parse_run_options(3, argv);
+        assert(options.valid && options.prepare);
+        assert(options.rom_path == "C:\\Games\\Tetrisphere (USA).zip");
+    }
+    {
+        const char* argv[] = {"tetrisphere", "--game", "rom.v64"};
+        const auto options = parse_run_options(3, argv);
+        assert(options.valid && !options.prepare && options.rom_path == "rom.v64");
+    }
+    {
+        const char* argv[] = {"tetrisphere", "--prepare"};
+        const auto options = parse_run_options(2, argv);
+        assert(options.valid && options.prepare && options.rom_path.empty());
+    }
+    {
+        const char* argv[] = {"tetrisphere", "--game=a.z64", "b.z64"};
+        const auto options = parse_run_options(3, argv);
+        assert(!options.valid && options.error.find("ROM") != std::string::npos);
+    }
+    {
+        const char* argv[] = {"tetrisphere", "--game="};
+        const auto options = parse_run_options(2, argv);
+        assert(!options.valid);
+    }
     return 0;
 }

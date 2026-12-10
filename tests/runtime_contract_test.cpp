@@ -362,6 +362,28 @@ int verify_controller_prompts() {
             ControllerFamily::NintendoSwitch) {
         return fail("manual override did not resolve an unnamed controller");
     }
+    // RECOMPLAUNCHER_PAD refines only pads whose name hides their family.
+    if (tetrisphere::launcher_pad_family("playstation") != ControllerFamily::PlayStation ||
+        tetrisphere::launcher_pad_family("xbox") != ControllerFamily::Xbox ||
+        tetrisphere::launcher_pad_family("switch").has_value() ||
+        tetrisphere::launcher_pad_family(nullptr).has_value()) {
+        return fail("RECOMPLAUNCHER_PAD parsing is wrong");
+    }
+    if (tetrisphere::detect_controller_family("Steam Virtual Gamepad") !=
+            ControllerFamily::Xbox) {
+        return fail("unrecognised pads no longer default to Xbox");
+    }
+    tetrisphere::set_unrecognized_controller_family(ControllerFamily::PlayStation);
+    const bool hint_ok =
+        tetrisphere::detect_controller_family("Steam Virtual Gamepad") ==
+            ControllerFamily::PlayStation &&
+        tetrisphere::detect_controller_family("Xbox Wireless Controller") ==
+            ControllerFamily::Xbox &&
+        tetrisphere::detect_controller_family("Nintendo Switch Pro Controller") ==
+            ControllerFamily::NintendoSwitch &&
+        tetrisphere::detect_controller_family("") == ControllerFamily::Keyboard;
+    tetrisphere::set_unrecognized_controller_family(ControllerFamily::Xbox);
+    if (!hint_ok) return fail("launcher pad hint overrode a recognised controller name");
     using tetrisphere::MagicControl;
     if (std::string(tetrisphere::magic_control_label(ControllerFamily::Keyboard,
                                                     MagicControl::TriggerLeft)) != "K" ||

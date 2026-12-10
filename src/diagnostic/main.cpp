@@ -12,6 +12,7 @@
 #endif
 #include <SDL.h>
 #include "tetrisphere/data_directory.h"
+#include "tetrisphere/recomplauncher.h"
 #endif
 #ifdef TETRISPHERE_LINUX_DEMO
 #include "tetrisphere/linux_platform.h"
@@ -57,9 +58,13 @@ constexpr std::size_t kInitialSize = 0x100000;
                  "\"reason\":\"%s\",\"hint\":\"%s\"}\n",
                  reason, hint);
 #ifdef TETRISPHERE_LINUX_DEMO
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Tetrisphere error", hint, nullptr);
+    // RecompLauncher already checked the copy and explains exit code 65 itself;
+    // a modal box would strand a controller player in Big Picture mode.
+    if (!tetrisphere::launched_by_recomplauncher())
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Tetrisphere error", hint, nullptr);
 #endif
-    std::exit(65);
+    // A data-folder write failure is an I/O error (74), not an unsupported ROM.
+    std::exit(std::strcmp(reason, "rom_cache_unwritable") == 0 ? 74 : 65);
 }
 
 std::vector<std::uint8_t> read_and_validate_rom(const std::filesystem::path& path,
@@ -79,6 +84,65 @@ std::vector<std::filesystem::path> rom_cache_paths() {
     const auto directory = tetrisphere::application_data_directory();
     if (directory.empty()) fatal_rom("rom_cache_unwritable");
     return {directory / relative};
+}
+
+void prepare_progress(const char* fraction, const char* text) {
+    std::printf("progress %s %s\n", fraction, text);
+    std::fflush(stdout);
+}
+
+// Windowless setup step (RecompLauncher `prepare`). It never asks anything,
+// prints progress lines and plain-language errors, and reports a wrong ROM as
+// `wrong-input game <reason>`. The validated cache is atomic and checked by
+// SHA-256, so a valid cache doubles as the "build finished" marker.
+int prepare_rom_cache(const std::string& rom_argument) {
+    const auto valid = [](const std::vector<std::uint8_t>& bytes) {
+        return tetrisphere::rom_sha256(bytes) == tetrisphere::supported_rom_sha256;
+    };
+    prepare_progress("0", "Checking your Tetrisphere ROM");
+    const auto directory = tetrisphere::application_data_directory();
+    if (directory.empty()) {
+        std::printf("Cannot determine the game's data folder.\n");
+        return 74;
+    }
+    const std::vector<std::filesystem::path> cache_paths{
+        directory / "tetrisphere-us-rev0" / "rom.z64"};
+    bool invalid_cache = false;
+    const bool cached = tetrisphere::read_rom_cache(
+        cache_paths, tetrisphere::supported_rom_size, valid, invalid_cache).has_value();
+    if (rom_argument.empty()) {
+        if (cached) {
+            prepare_progress("1", "Already built");
+            return 0;
+        }
+        std::printf("No imported ROM was found. Choose your Tetrisphere ROM "
+                    "(USA, NTPE rev0) and set the game up again.\n");
+        return 66;
+    }
+    auto input = tetrisphere::read_rom_input(std::filesystem::u8path(rom_argument));
+    if (input.error.empty() && !valid(input.bytes))
+        input.error = "unknown_revision_or_modified";
+    if (!input.error.empty()) {
+        const bool incompatible = input.error == "unknown_revision_or_modified";
+        std::printf("wrong-input game %s\n", incompatible
+            ? "This is not the unmodified USA ROM (NTPE rev0). Other regions and revisions are not supported."
+            : "This file could not be read as a Tetrisphere ROM. Choose a .z64, .v64 or .n64 file, or a ZIP with exactly one ROM.");
+        std::fflush(stdout);
+        return 65;
+    }
+    if (cached) {
+        prepare_progress("1", "Already built");
+        return 0;
+    }
+    prepare_progress("0.5", "Importing the ROM into the game's data folder");
+    std::string cache_error;
+    if (!tetrisphere::write_rom_cache(cache_paths, input.bytes, cache_error)) {
+        std::printf("Cannot write the imported ROM (%s). Check that the game folder "
+                    "is writable and the drive has free space.\n", cache_error.c_str());
+        return 74;
+    }
+    prepare_progress("1", "ROM imported");
+    return 0;
 }
 #endif
 
@@ -108,6 +172,14 @@ int main(int argc, char** argv) {
         std::cout << tetrisphere::run_options_help();
         return 0;
     }
+#ifdef TETRISPHERE_LINUX_DEMO
+    if (run_options.prepare) return prepare_rom_cache(run_options.rom_path);
+#else
+    if (run_options.prepare) {
+        std::cerr << "Error: --prepare is only available in the native game build\n";
+        return 64;
+    }
+#endif
 #ifdef TETRISPHERE_LINUX_DEMO
     const auto cache_paths = rom_cache_paths();
     if (run_options.rom_path.empty()) {
@@ -149,6 +221,17 @@ int main(int argc, char** argv) {
     std::string validated_sha256;
     if (rom.empty()) {
 #ifdef TETRISPHERE_LINUX_DEMO
+        // In Big Picture the ROM comes from the launcher's setup step and the
+        // player may have no mouse: exit with the documented code instead of
+        // opening the picker. On the desktop (including Skip Easy Setup) the
+        // game's own picker imports the ROM into the launcher's data folder.
+        if (rom_path.empty() && tetrisphere::launched_by_recomplauncher() &&
+            tetrisphere::recomplauncher_big_picture()) {
+            std::cerr << "{\"event\":\"fatal_rom_validation\",\"phase\":\"startup\","
+                         "\"reason\":\"rom_not_imported\",\"hint\":\"Set the game up again "
+                         "in RecompLauncher with a supported ROM.\"}\n";
+            return 66;
+        }
         auto selected = tetrisphere::select_compatible_rom(rom_path,
             [](const auto& bytes) { return tetrisphere::rom_sha256(bytes) == tetrisphere::supported_rom_sha256; },
             [] {
@@ -161,6 +244,9 @@ int main(int argc, char** argv) {
             [](const std::string& error) {
                 std::cerr << "{\"event\":\"rom_selection_rejected\",\"reason\":\""
                           << error << "\"}\n";
+                // Under RecompLauncher the copy comes from Easy Setup; exit with
+                // the documented code instead of opening a mouse-only picker.
+                if (tetrisphere::launched_by_recomplauncher()) fatal_rom(error.c_str());
                 const bool incompatible = error == "unknown_revision_or_modified";
                 const char* message = incompatible
                     ? "This ROM is not compatible. Tetrisphere requires an unmodified USA ROM (NTPE rev0). European ROMs and other revisions are not supported.\n\nChoose a compatible ROM in the next window."

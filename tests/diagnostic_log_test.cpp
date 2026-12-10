@@ -43,4 +43,24 @@ int main(int argc, char** argv) {
         ++lines;
     }
     if (lines != 4) return 1;
+
+    // Rotation keeps the newest runs and ignores unrelated files.
+    const auto rotated = std::filesystem::path(argv[1]) / "rotation";
+    std::filesystem::remove_all(rotated);
+    std::filesystem::create_directories(rotated);
+    for (int index = 0; index < 12; ++index) {
+        const auto stamp = std::to_string(1700000000000LL + index);
+        std::ofstream(rotated / (stamp + (index < 2 ? "-old.jsonl" : "-run.log"))) << "{}\n";
+    }
+    std::ofstream(rotated / "keep.txt") << "x\n";
+    tetrisphere::prune_diagnostic_logs(rotated, 3);
+    int remaining = 0;
+    for (const auto& entry : std::filesystem::directory_iterator(rotated)) {
+        const auto name = entry.path().filename().string();
+        if (name == "keep.txt") continue;
+        if (name < "1700000000009") return 1;
+        ++remaining;
+    }
+    if (remaining != 3 || !std::filesystem::exists(rotated / "keep.txt")) return 1;
+    tetrisphere::prune_diagnostic_logs(rotated / "missing", 3);
 }

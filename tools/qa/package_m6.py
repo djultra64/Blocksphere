@@ -16,6 +16,19 @@ from typing import Any, Mapping, Sequence
 import zipfile
 
 PLATFORMS = {"linux-x86_64", "windows-x86_64"}
+PROJECT_NAME = "Blocksphere"
+# The game links the MSVC runtime statically, but the prebuilt DXC DLLs import
+# it. Microsoft's redistributable files shipped beside them in lib/ (searched
+# first by LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR) avoid the installer.
+WINDOWS_APP_LOCAL_CRT = ("lib/msvcp140.dll", "lib/vcruntime140.dll", "lib/vcruntime140_1.dll")
+MANIFEST_NAME = "recomplauncher.json"
+MANIFEST_REPO = "djultra64/Blocksphere"
+# RecompLauncher picks the file for a PC from the system and processor words.
+RELEASE_SYSTEMS = {"linux-x86_64": "Linux-x64", "windows-x86_64": "Windows-x64"}
+VERSION_PATTERN = r"[0-9]+\.[0-9]+\.[0-9]+(?:-beta\.[0-9]+)?"
+RELEASE_ROOT = re.compile(rf"{PROJECT_NAME}-v{VERSION_PATTERN}")
+LEGACY_ROOT = re.compile(
+    rf"tetrisphere-[0-9]+\.[0-9]+(?:\.[0-9]+(?:-beta\.[0-9]+)?)?-(?:linux|windows)-x86_64")
 DOCUMENT_NAMES = {
     "readme": "README.md",
     "controls": "docs/CONTROLS.md",
@@ -30,7 +43,11 @@ OTHER_PLATFORM_TEXT = {
 }
 FORBIDDEN_SUFFIXES = {".z64", ".v64", ".n64", ".rom", ".eep", ".sra",
                       ".fla", ".pak", ".state", ".sav", ".png", ".jpg",
-                      ".jpeg", ".wav", ".mp3", ".jsonl", ".trace"}
+                      ".jpeg", ".wav", ".mp3", ".jsonl", ".log", ".trace",
+                      ".msi"}
+# Player data belongs to the install, never to the release: an update unpacks
+# over the game folder, so shipped data would replace the player's.
+FORBIDDEN_ROOT_FOLDERS = {"data", "recompdata"}
 ROM_MAGICS = {bytes.fromhex(value) for value in ("80371240", "37804012", "40123780")}
 PRIVATE_TEXT = re.compile(
     rb"(?:/var/home/|/home/(?!linuxbrew/)[^/\s]+/|[A-Za-z]:\\Users\\|"
@@ -39,7 +56,7 @@ PRIVATE_TEXT = re.compile(
 )
 ASSETS_README = (
     "# Assets\n\n"
-    "This beta does not bundle original game assets or a ROM. Place your own "
+    "This package does not bundle original game assets or a ROM. Place your own "
     "similarly named supported ROM beside the game executable "
     "for automatic first-launch import, or choose it in the file selector. The validated copy is stored in private "
     "data/ beside the game executable. After importing a ROM, keep the personal game folder private; distribute the clean archive.\n"
@@ -56,7 +73,53 @@ def _validate_name(name: str) -> None:
         raise ValueError(f"unsafe archive member path: {name!r}")
 
 
+def release_root(version: str) -> str:
+    """Top folder of a release archive, unwrapped by RecompLauncher."""
+    if not re.fullmatch(VERSION_PATTERN, version):
+        raise ValueError("package version has an invalid format")
+    return f"{PROJECT_NAME}-v{version}"
+
+
+def release_file_name(platform: str, version: str, kind: str = "archive") -> str:
+    """Standard release asset name: Blocksphere-v1.2.1-Windows-x64.zip,
+    Blocksphere-v1.2.1-Linux-x64.tar.gz or Blocksphere-v1.2.1-Linux-x64.AppImage."""
+    if platform not in PLATFORMS:
+        raise ValueError("unsupported package platform")
+    stem = f"{release_root(version)}-{RELEASE_SYSTEMS[platform]}"
+    if kind == "archive":
+        return stem + (".zip" if platform.startswith("windows") else ".tar.gz")
+    if kind == "appimage" and platform.startswith("linux"):
+        return stem + ".AppImage"
+    raise ValueError("unsupported release file kind")
+
+
+def load_launcher_manifest(path: Path) -> bytes:
+    """Read and sanity-check recomplauncher.json before it ships."""
+    payload = Path(path).read_bytes()
+    validate_launcher_manifest(payload)
+    return payload
+
+
+def validate_launcher_manifest(payload: bytes) -> dict[str, Any]:
+    manifest = json.loads(payload)
+    if not isinstance(manifest, dict) or manifest.get("format") != 1:
+        raise ValueError("recomplauncher.json must be an object with format 1")
+    if manifest.get("repo") != MANIFEST_REPO:
+        raise ValueError("recomplauncher.json names another repository")
+    if "game" in manifest:
+        raise ValueError("recomplauncher.json uses the deprecated top-level game field")
+    programs = manifest.get("start", {}).get("program", [])
+    for required in ("tetrisphere.exe", "tetrisphere"):
+        if required not in programs:
+            raise ValueError(f"recomplauncher.json start.program lacks {required}")
+    if len(payload) > 1024 * 1024:
+        raise ValueError("recomplauncher.json is larger than 1 MiB")
+    return manifest
+
+
 def _validate_payload(name: str, payload: bytes) -> None:
+    if name.split("/", 1)[0].casefold() in FORBIDDEN_ROOT_FOLDERS and "/" in name:
+        raise ValueError(f"archive ships player data: {name}")
     if Path(name).suffix.lower() in FORBIDDEN_SUFFIXES or \
             (len(payload) >= 8 * 1024 * 1024 and payload[:4] in ROM_MAGICS):
         raise ValueError(f"archive contains ROM, save, or captured media: {name}")
@@ -81,8 +144,9 @@ def _tar_info(name: str, payload: bytes, executable: bool) -> tarfile.TarInfo:
 def create_package(*, platform: str, binary: Path, configurator: Path,
                    runtime_files: Sequence[Path], documents: Mapping[str, Path],
                    notices: Path, source_commit: str, build_id: str,
-                   output: Path, version: str = "1.0.0") -> dict[str, Any]:
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-beta\.[0-9]+)?", version):
+                   output: Path, version: str = "1.0.0",
+                   launcher_manifest: Path | None = None) -> dict[str, Any]:
+    if not re.fullmatch(VERSION_PATTERN, version):
         raise ValueError("package version has an invalid format")
     if platform not in PLATFORMS:
         raise ValueError("unsupported package platform")
@@ -104,6 +168,17 @@ def create_package(*, platform: str, binary: Path, configurator: Path,
         "assets/README.md": ASSETS_README,
     }
     controller_root = Path(__file__).resolve().parents[2]
+    # Copied from the repository on every package so no release forgets it or
+    # ships an old copy (RecompLauncher reads it from the top of the archive).
+    files[MANIFEST_NAME] = load_launcher_manifest(
+        launcher_manifest or controller_root / MANIFEST_NAME)
+    # The port's own license travels with every binary package.
+    if (controller_root / "LICENSE").is_file():
+        files["licenses/LICENSE"] = (controller_root / "LICENSE").read_bytes()
+    # Release-specific texts for SDL2, DXC, nlohmann/json and the VC runtime.
+    for path in sorted((controller_root / "licenses").glob("*")):
+        if path.is_file():
+            files[f"licenses/{path.name}"] = path.read_bytes()
     controller_provenance = json.loads((controller_root / "licenses/controller-db/provenance.json").read_text())
     for name, source in {
         "gamecontrollerdb.txt": controller_root / "assets/controllers/gamecontrollerdb.txt",
@@ -129,8 +204,8 @@ def create_package(*, platform: str, binary: Path, configurator: Path,
     for name, payload in files.items():
         _validate_name(name)
         _validate_payload(name, payload)
-    required_runtime = {"lib/SDL2.dll", "lib/dxcompiler.dll", "lib/dxil.dll"} if windows else {
-        "lib/libSDL2-2.0.so.0"}
+    required_runtime = {"lib/SDL2.dll", "lib/dxcompiler.dll", "lib/dxil.dll",
+                        *WINDOWS_APP_LOCAL_CRT} if windows else {"lib/libSDL2-2.0.so.0"}
     if not required_runtime.issubset(files):
         raise ValueError("package lacks required runtime libraries")
     metadata = {
@@ -146,8 +221,10 @@ def create_package(*, platform: str, binary: Path, configurator: Path,
     files["docs/SHA256SUMS"] = "".join(
         f"{_hash(payload)}  {name}\n" for name, payload in sorted(files.items())
     ).encode()
-    root = f"tetrisphere-{'1.0' if version == '1.0.0' else version}-{platform}"
+    root = release_root(version)
     output = Path(output)
+    if output.is_dir():
+        output = output / release_file_name(platform, version)
     output.parent.mkdir(parents=True, exist_ok=True)
     executable_names = {executable, config_name}
     if windows:
@@ -181,7 +258,8 @@ def audit_package(path: Path) -> dict[str, Any]:
     def add(name: str, payload: bytes) -> None:
         _validate_name(name)
         parts = name.split("/")
-        if len(parts) < 2 or not re.fullmatch(r"tetrisphere-[0-9]+\.[0-9]+(?:\.[0-9]+(?:-beta\.[0-9]+)?)?-(?:linux|windows)-x86_64", parts[0]):
+        if len(parts) < 2 or not (RELEASE_ROOT.fullmatch(parts[0]) or
+                                  LEGACY_ROOT.fullmatch(parts[0])):
             raise ValueError("archive member is outside its package root")
         roots.add(parts[0])
         relative = "/".join(parts[1:])
@@ -211,11 +289,20 @@ def audit_package(path: Path) -> dict[str, Any]:
     metadata = json.loads(files["docs/BUILD.json"])
     platform = metadata.get("platform")
     version = metadata.get("version", "")
-    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-beta\.[0-9]+)?", version):
+    if not isinstance(version, str) or not re.fullmatch(VERSION_PATTERN, version):
         raise ValueError("package version has an invalid format")
-    root_version = "1.0" if version == "1.0.0" else version
-    if platform not in PLATFORMS or roots != {f"tetrisphere-{root_version}-{platform}"}:
+    if platform not in PLATFORMS:
         raise ValueError("package root differs from build metadata")
+    root_version = "1.0" if version == "1.0.0" else version
+    legacy = roots == {f"tetrisphere-{root_version}-{platform}"}
+    if not legacy and roots != {release_root(version)}:
+        raise ValueError("package root differs from build metadata")
+    if not legacy:
+        if MANIFEST_NAME not in files:
+            raise ValueError("release lacks recomplauncher.json beside the executable")
+        validate_launcher_manifest(files[MANIFEST_NAME])
+        if platform.startswith("windows") and not set(WINDOWS_APP_LOCAL_CRT).issubset(files):
+            raise ValueError("release lacks the app-local Visual C++ runtime in lib/")
     for name in DOCUMENT_NAMES.values():
         if name in files:
             _validate_platform_document(platform, name, files[name])
@@ -244,7 +331,8 @@ def audit_package(path: Path) -> dict[str, Any]:
         raise ValueError("archive lacks required beta files")
     if metadata.get("requires_user_supplied_rom") is not True:
         raise ValueError("archive claims bundled or unnecessary ROM")
-    return {"platform": platform, "version": version, "source_commit": metadata.get("source_commit"),
+    return {"platform": platform, "version": version, "root": next(iter(roots)),
+            "source_commit": metadata.get("source_commit"),
             "build_id": metadata.get("build_id"), "member_count": len(files),
             "sha256": _hash(path.read_bytes())}
 
@@ -272,8 +360,12 @@ def main() -> int:
     create.add_argument("--notices", type=Path, required=True)
     create.add_argument("--source-commit", required=True)
     create.add_argument("--build-id", required=True)
-    create.add_argument("--output", type=Path, required=True)
+    create.add_argument("--output", type=Path, required=True,
+                        help="archive path, or an existing folder to use the standard "
+                             "release name (Blocksphere-v<version>-<System>-x64)")
     create.add_argument("--version", default="1.0.0")
+    create.add_argument("--launcher-manifest", type=Path,
+                        help="recomplauncher.json to ship (default: the repository's)")
     audit = sub.add_parser("audit")
     audit.add_argument("packages", type=Path, nargs="+")
     args = parser.parse_args()
@@ -285,6 +377,7 @@ def main() -> int:
                 documents={key: getattr(args, key) for key in DOCUMENT_NAMES},
                 notices=args.notices, source_commit=args.source_commit,
                 build_id=args.build_id, output=args.output, version=args.version,
+                launcher_manifest=args.launcher_manifest,
             )
         else:
             packages = [audit_package(package) for package in args.packages]

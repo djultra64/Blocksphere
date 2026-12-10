@@ -2,6 +2,7 @@
 
 #include "tetrisphere/settings_store.h"
 
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <mutex>
@@ -25,5 +26,13 @@ private:
 };
 
 DiagnosticLog& diagnostic_log();
+
+// Runs whose diagnostics stay on disk, including the current one.
+inline constexpr std::size_t kDiagnosticLogsKept = 10;
+
+// Deletes the oldest run logs (*.log, and legacy *.jsonl) in `directory` so at
+// most `keep` remain. Names start with a fixed-width timestamp, so name order
+// is age order. Missing directories and removal errors are ignored.
+void prune_diagnostic_logs(const std::filesystem::path& directory, std::size_t keep);
 
 } // namespace tetrisphere

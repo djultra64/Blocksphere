@@ -1,0 +1,100 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Blocksphere",
+  "repo": "djultra64/Blocksphere",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Your Tetrisphere ROM: the unmodified USA release (NTPE, revision 0).",
+      "help": "A .z64, .v64 or .n64 dump, or a ZIP with exactly one of them. European ROMs and other revisions are not supported.",
+      "formats": [{ "type": "file", "extensions": ["z64", "v64", "n64", "zip"] }],
+      "check": { "ids": ["NTPE"] }
+    }
+  ],
+  "prepare": {
+    "program": ["tetrisphere.exe", "Blocksphere-x86_64.AppImage", "tetrisphere"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "Checking and importing your ROM",
+    "done": ["{data}/tetrisphere-us-rev0/rom.z64"],
+    "keeps_copy": true
+  },
+  "start": {
+    "program": ["tetrisphere.exe", "Blocksphere-x86_64.AppImage", "tetrisphere"]
+  },
+  "saves": ["{data}/tetrisphere-us-rev0.eep", "{data}/settings.dat"],
+  "folders": {
+    "game": [{ "path": "{data}/tetrisphere-us-rev0" }],
+    "logs": [{ "path": "{data}/diagnostics" }],
+    "data": [{ "path": "{data}" }]
+  },
+  "actions": [
+    { "id": "data", "label": "Open Data Folder", "help": "Saves, settings and the imported ROM.", "open": "data" },
+    { "id": "logs", "label": "Open Logs Folder", "help": "The last ten runs. Attach the newest one to bug reports.", "open": "logs" }
+  ],
+  "settings": [
+    {
+      "id": "window_mode",
+      "label": "Window Mode",
+      "help": "With Game's option, Big Picture starts full screen. F11 or Alt+Enter switches while playing.",
+      "group": "Display",
+      "in": "args",
+      "choices": [
+        { "label": "Game's option", "args": [] },
+        { "label": "Full Screen", "args": ["--fullscreen"] },
+        { "label": "Windowed", "args": ["--windowed"] }
+      ]
+    },
+    {
+      "id": "msaa",
+      "label": "Anti-Aliasing",
+      "help": "Smooths 3D edges. Higher values need a faster GPU.",
+      "group": "Display",
+      "in": "args",
+      "choices": [
+        { "label": "Game's option", "args": [] },
+        { "label": "Off", "args": ["--msaa=off"] },
+        { "label": "MSAA 2x", "args": ["--msaa=2x"] },
+        { "label": "MSAA 4x", "args": ["--msaa=4x"] },
+        { "label": "MSAA 8x", "args": ["--msaa=8x"] }
+      ]
+    },
+    {
+      "id": "presentation_filter",
+      "label": "Picture Scaling",
+      "help": "How the finished picture is scaled to your screen.",
+      "group": "Display",
+      "in": "args",
+      "choices": [
+        { "label": "Game's option", "args": [] },
+        { "label": "Sharp Pixels", "args": ["--presentation-filter=pixel"] },
+        { "label": "Nearest", "args": ["--presentation-filter=nearest"] },
+        { "label": "Smooth", "args": ["--presentation-filter=linear"] }
+      ]
+    },
+    {
+      "id": "texture_filter",
+      "label": "Texture Filtering",
+      "help": "Three-point matches the Nintendo 64. Bilinear looks softer.",
+      "group": "Display",
+      "advanced": true,
+      "in": "args",
+      "choices": [
+        { "label": "Game's option", "args": [] },
+        { "label": "Three-Point (N64)", "args": ["--texture-filter=three-point"] },
+        { "label": "Bilinear", "args": ["--texture-filter=linear"] }
+      ]
+    }
+  ],
+  "exit_codes": {
+    "64": "Blocksphere did not understand one of its launch options. Remove extra launch options on the game's page and try again.",
+    "65": "Your ROM is not supported. Blocksphere needs the unmodified Tetrisphere USA ROM (NTPE, revision 0). Set the game up again with a supported copy.",
+    "66": "Your imported ROM is missing. Set the game up again with your Tetrisphere USA ROM (NTPE, revision 0).",
+    "74": "Blocksphere could not read or write its data folder. Check that the game folder is writable and the drive has free space."
+  },
+  "system": {
+    "windows": { "version": "10.0.18362", "graphics": { "vulkan": "1.2" } },
+    "linux": { "graphics": { "vulkan": "1.2" } }
+  }
+}

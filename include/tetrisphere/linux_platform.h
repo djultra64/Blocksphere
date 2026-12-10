@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <deque>
+#include <optional>
 
 namespace tetrisphere {
 
@@ -24,6 +25,10 @@ struct ControllerBindings {
 };
 
 ControllerFamily detect_controller_family(const char* name);
+// Family used for a pad whose name does not identify it (default Xbox).
+void set_unrecognized_controller_family(ControllerFamily family);
+// Parses RECOMPLAUNCHER_PAD ("xbox" or "playstation").
+std::optional<ControllerFamily> launcher_pad_family(const char* value);
 ControllerFamily active_controller_family();
 ControllerFamily active_controller_family_for_port(int port);
 ControllerFamily select_controller_family(const char* detected_name,

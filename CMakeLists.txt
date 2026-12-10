@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(tetrisphere_m1 VERSION 1.2.1 LANGUAGES C CXX)
+project(tetrisphere_m1 VERSION 1.2.2 LANGUAGES C CXX)
 
 # Packaged Linux executables use only an origin-relative runtime path.
 # Suppress CMake's automatic build-tree paths for every other target.
@@ -32,6 +32,14 @@ set(TETRISPHERE_AUDIO_SNAPSHOT "" CACHE FILEPATH
     "Private 8 MiB audio-task RDRAM capture")
 set(N64MODERN_RUNTIME_ROOT "${CMAKE_SOURCE_DIR}/.local/deps/N64ModernRuntime"
     CACHE PATH "Exact locked N64ModernRuntime checkout")
+# Portable releases must run after unzip, with no installer and no admin rights
+# (RecompLauncher rules), so Windows builds link the C++ runtime statically
+# instead of requiring the Visual C++ Redistributable installer.
+option(TETRISPHERE_STATIC_MSVC_RUNTIME
+       "Link the MSVC runtime statically so players need no redistributable" ON)
+if(MSVC AND TETRISPHERE_STATIC_MSVC_RUNTIME)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
 if(MSVC)
     add_compile_options(
         "/experimental:deterministic"
@@ -480,6 +488,11 @@ add_test(NAME pc_settings_hook COMMAND pc_settings_hook_test)
 
 add_executable(run_options_test tests/run_options_test.cpp src/platform/run_options.cpp)
 target_include_directories(run_options_test PRIVATE "${CMAKE_SOURCE_DIR}/include")
+if(MSVC)
+    target_compile_options(run_options_test PRIVATE /UNDEBUG)
+else()
+    target_compile_options(run_options_test PRIVATE -UNDEBUG)
+endif()
 add_test(NAME run_options COMMAND run_options_test)
 add_executable(window_mode_controller_test tests/window_mode_controller_test.cpp
     src/platform/window_mode_controller.cpp)
@@ -1015,6 +1028,9 @@ if(MICROCODE_LIVE_ENABLED)
     add_test(NAME portable_data
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/portable_data_test.py"
                 $<TARGET_FILE:tetrisphere-config> "${CMAKE_CURRENT_BINARY_DIR}")
+    add_test(NAME recomplauncher_setup
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/recomplauncher_setup_test.py"
+                $<TARGET_FILE:tetrisphere-m1> "${CMAKE_CURRENT_BINARY_DIR}" "${TETRISPHERE_ROM}")
     add_executable(controls_sdl_test tests/controls_sdl_test.cpp
         src/platform/controls_sdl.cpp src/platform/controls_editor.cpp src/platform/controls_bridge.cpp src/platform/pc_settings_hook.cpp src/platform/pc_settings_menu.cpp src/platform/input_mapping.cpp)
     target_include_directories(controls_sdl_test PRIVATE "${CMAKE_SOURCE_DIR}/include" "${N64RECOMP_INCLUDE}" ${TETRISPHERE_SDL_INCLUDE_DIRS} ${TETRISPHERE_CONFIG_SDL_INCLUDE})
@@ -1119,6 +1135,8 @@ if(MICROCODE_LIVE_ENABLED)
                     "$<TARGET_FILE_DIR:${TETRISPHERE_PORTABLE_TARGET}>/lib/SDL2.dll"
                 VERBATIM)
         endforeach()
+        target_sources(tetrisphere-m1 PRIVATE "${CMAKE_SOURCE_DIR}/assets/windows/utf8.manifest")
+        target_sources(tetrisphere-config PRIVATE "${CMAKE_SOURCE_DIR}/assets/windows/utf8.manifest")
         target_link_options(tetrisphere-m1 PRIVATE "/DELAYLOAD:dxcompiler.dll")
         target_link_options(tetrisphere-m1 PRIVATE "/SUBSYSTEM:WINDOWS" "/ENTRY:mainCRTStartup")
         add_custom_command(TARGET tetrisphere-m1 POST_BUILD

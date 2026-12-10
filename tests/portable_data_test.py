@@ -11,7 +11,8 @@ binary = Path(sys.argv[1]).resolve()
 with tempfile.TemporaryDirectory(dir=sys.argv[2]) as tmp:
     root = Path(tmp)
     env = dict(os.environ, XDG_DATA_HOME=str(root / 'unused-user-data'))
-    env.pop('TETRISPHERE_DATA_DIR', None)
+    for name in ('TETRISPHERE_DATA_DIR', 'RECOMPLAUNCHER_DATA', 'APPIMAGE', 'APPDIR'):
+        env.pop(name, None)
     for name in ('first', 'second', 'tools'):
         tools = root / name
         tools.mkdir(parents=True)
@@ -41,4 +42,28 @@ with tempfile.TemporaryDirectory(dir=sys.argv[2]) as tmp:
     assert (root / 'tools/data/settings.dat').is_file(), 'Folder named tools escaped its own data directory'
     assert not (root / 'data').exists(), 'Configurator used another installation parent'
     assert not (root / 'unused-user-data').exists(), 'Portable app touched shared data'
+    # RecompLauncher's {data} folder wins over the QA override and portable data/.
+    launcher_data = root / 'launcher install' / 'recompdata'
+    launcher_data.mkdir(parents=True)
+    env = dict(env, RECOMPLAUNCHER_DATA=str(launcher_data),
+               TETRISPHERE_DATA_DIR=str(root / 'qa-data'))
+    run(root / 'second' / binary.name, 'graphics', 'msaa', '8x')
+    assert (launcher_data / 'settings.dat').is_file(), 'RECOMPLAUNCHER_DATA was ignored'
+    assert not (root / 'qa-data').exists(), 'TETRISPHERE_DATA_DIR won over RECOMPLAUNCHER_DATA'
+    assert not (root / 'second/data/settings.dat').exists(), 'Launcher run wrote portable data/'
+    env.pop('RECOMPLAUNCHER_DATA')
+    env.pop('TETRISPHERE_DATA_DIR')
+    if os.name != 'nt':
+        # APPIMAGE/APPDIR leaked from another AppImage must not move portable data.
+        env = dict(env, APPIMAGE=str(root / 'Other-x86_64.AppImage'),
+                   APPDIR=str(root / 'other-mount'))
+        run(root / 'second' / binary.name, 'graphics', 'msaa', '2x')
+        assert (root / 'second/data/settings.dat').is_file(), 'leaked APPIMAGE moved portable data'
+        assert not (root / 'unused-user-data/Blocksphere').exists(), 'leaked APPIMAGE used user data'
+        # Running from its own mounted (read-only) AppImage: the per-user folder.
+        env = dict(env, APPIMAGE=str(root / 'Blocksphere-x86_64.AppImage'),
+                   APPDIR=str(root / 'second'))
+        run(root / 'second' / binary.name, 'graphics', 'msaa', '4x')
+        assert (root / 'unused-user-data/Blocksphere/settings.dat').is_file(), \
+            'AppImage run did not use the per-user data folder'
 print('portable settings isolation and relocation: PASS')

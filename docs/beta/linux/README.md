@@ -1,16 +1,20 @@
-# Blocksphere 1.1.0 — Linux x86-64
+# Blocksphere 1.2.2 — Linux x86-64
 
-This build requires your own **Tetrisphere US NTPE rev0** ROM. It does not contain a ROM, original game assets, saves, or captured media. You need a working Vulkan driver and the system libraries required by the executable.
+This build requires your own **Tetrisphere US NTPE rev0** ROM. It does not contain a ROM, original game assets, saves, or captured media. You need glibc 2.35 or newer (for example Ubuntu 22.04, Steam Deck, or any newer distribution), D-Bus, and a working Vulkan driver. SDL2 is included.
 
 ## Install and launch
 
-Extract the complete archive to a folder of your choice, then run `./tetrisphere` from that folder. Without a valid cached ROM, the game first checks the folder containing the executable for a `.z64`, `.v64`, `.n64`, or `.zip` file whose name contains “Tetrisphere” (case-insensitive; spaces and punctuation are ignored, so “Tetri Sphere” also matches). It validates candidates and loads the first supported US NTPE rev0 dump immediately. The scan does not enter subfolders and is limited to 512 directory entries and 16 matching files. Invalid candidates are skipped; if no valid ROM is found, a file selector opens. You can also pass its path as the last command-line argument. The game validates the revision and copies it to the `data/` folder beside the game executable. Later launches use that cache, so the original file need not remain in place. Keep `data/` when updating the package; it also contains settings, progress and diagnostics. Each extracted copy is independent. Move or copy the whole game folder to carry your data with you. Older versions stored data in your user profile; this version does not import it automatically. To keep old progress, copy the old data directory’s contents into this game’s `data/` folder before launching.
+Extract the complete archive to a folder of your choice, then run `./tetrisphere` from that folder. Without a valid cached ROM, the game first checks the folder containing the executable for a `.z64`, `.v64`, `.n64`, or `.zip` file whose name contains “Tetrisphere” (case-insensitive; spaces and punctuation are ignored, so “Tetri Sphere” also matches). It validates candidates and loads the first supported US NTPE rev0 dump immediately. The scan does not enter subfolders and is limited to 512 directory entries and 16 matching files. Invalid candidates are skipped; if no valid ROM is found, a file selector opens. You can also pass its path on the command line with `--game=PATH`. The game validates the revision and copies it to the `data/` folder beside the game executable. Later launches use that cache, so the original file need not remain in place. Keep `data/` when updating the package; it also contains settings, progress and diagnostics. Each extracted copy is independent. Move or copy the whole game folder to carry your data with you. Older versions stored data in your user profile; this version does not import it automatically. To keep old progress, copy the old data directory’s contents into this game’s `data/` folder before launching.
 
-The package root contains the game and this README. `lib/` holds the bundled SDL2 library, `docs/` instructions and checksums, and `licenses/` third-party notices. `assets/` explains why no original game assets are included. Keep the folders together when moving the package.
+The package root contains the game, `tetrisphere-config`, `recomplauncher.json` and this README. The same folder is also available as a single-file AppImage; when run as one file, the AppImage keeps its data in `~/.local/share/Blocksphere`. `lib/` holds the bundled SDL2 library, `docs/` instructions and checksums, and `licenses/` third-party notices. `assets/` explains why no original game assets are included. Keep the folders together when moving the package.
 
 New installations start in widescreen (16:9); previously saved aspect settings are preserved. Run the game from the package root.
 
 Open **Options → Graphics** to configure resolution, aspect ratio, refresh, window mode, MSAA and filtering. Open **Options → Controls** to remap actions and select the controller family. Use Apply to save control edits. Restart the game when a setting requests it.
+
+## RecompLauncher
+
+Blocksphere works with [RecompLauncher](https://recomplauncher.com). The launcher checks your ROM and imports it once, keeps your progress, settings and logs in `recompdata/` inside the game's folder, and starts the game full screen in Big Picture mode.
 
 ## Default controller mappings
 

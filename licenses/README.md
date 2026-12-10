@@ -22,3 +22,10 @@ DXC-1.8.2505.1-* files. These terms apply to those separate libraries; they
 are not relicensed under GPL. Use and redistribution of the Microsoft signing
 library are subject to its accompanying Microsoft terms. The historical older
 compiler notice is retained as development provenance.
+
+The Windows public package also includes msvcp140.dll, vcruntime140.dll, and
+vcruntime140_1.dll in lib/. They are unmodified Microsoft Visual C++ 2022
+runtime files (MSVC 14.44, x64) listed as Distributable Code for Visual Studio
+2022 (https://learn.microsoft.com/visualstudio/releases/2022/redistribution).
+They are shipped only because the DXC libraries need them, remain subject to
+the Microsoft Software License Terms, and are not relicensed under GPL.

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <optional>
 #include <string>
 
 namespace tetrisphere {
@@ -11,6 +12,7 @@ namespace {
 // One atomic snapshot prevents guest input and prompts from observing a partial remap.
 std::atomic<unsigned> active_bindings{0xE4};
 std::atomic<MagicControl> active_magic{MagicControl::West};
+std::atomic<ControllerFamily> unrecognized_family{ControllerFamily::Xbox};
 
 std::string normalized(const char* value) {
     std::string result = value == nullptr ? "" : value;
@@ -34,7 +36,25 @@ ControllerFamily detect_controller_family(const char* raw_name) {
         name.find("sony") != std::string::npos) {
         return ControllerFamily::PlayStation;
     }
-    return name.empty() ? ControllerFamily::Keyboard : ControllerFamily::Xbox;
+    if (name.empty()) return ControllerFamily::Keyboard;
+    if (name.find("xbox") != std::string::npos ||
+        name.find("xinput") != std::string::npos ||
+        name.find("microsoft") != std::string::npos) {
+        return ControllerFamily::Xbox;
+    }
+    return unrecognized_family.load();
+}
+
+void set_unrecognized_controller_family(ControllerFamily family) {
+    if (family == ControllerFamily::Keyboard) family = ControllerFamily::Xbox;
+    unrecognized_family.store(family);
+}
+
+std::optional<ControllerFamily> launcher_pad_family(const char* value) {
+    const auto pad = normalized(value);
+    if (pad == "xbox") return ControllerFamily::Xbox;
+    if (pad == "playstation") return ControllerFamily::PlayStation;
+    return std::nullopt;
 }
 
 ControllerFamily select_controller_family(const char* detected_name,

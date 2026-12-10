@@ -8,7 +8,11 @@ Release-specific notices for SDL2, nlohmann/json, and the Windows DXC compiler
 are in licenses/. Newly authored port code is GPL-3.0-or-later; see LICENSE
 and licenses/README.md. Upstream licenses and copyrights remain unchanged.
 The Windows package includes the paired DXC/DXIL binaries from Microsoft
-DXC v1.8.2505.1, under the release-specific terms in licenses/.
+DXC v1.8.2505.1, under the release-specific terms in licenses/. It also
+includes the unmodified Microsoft Visual C++ 2022 runtime files
+msvcp140.dll, vcruntime140.dll, and vcruntime140_1.dll, distributed as
+Visual Studio 2022 Distributable Code under Microsoft's terms (see
+licenses/README.md).
 
 Original-game and research attribution is in README.md. No original game
 material is distributed.

@@ -31,6 +31,19 @@ RunOptions parse_run_options(int argc, const char* const argv[]) {
             result.help = true;
             continue;
         }
+        if (argument == "--prepare") {
+            result.prepare = true;
+            continue;
+        }
+        if (argument == "--game" || argument.starts_with("--game=")) {
+            const auto value = argument == "--game"
+                ? (index + 1 < argc ? std::string_view(argv[++index]) : std::string_view{})
+                : argument.substr(sizeof("--game=") - 1);
+            if (value.empty()) return invalid("--game requires a ROM path");
+            if (!result.rom_path.empty()) return invalid("provide at most one ROM path");
+            result.rom_path = value;
+            continue;
+        }
         if (argument == "--fullscreen") {
             result.fullscreen = true;
             continue;
@@ -84,8 +97,12 @@ RunOptions parse_run_options(int argc, const char* const argv[]) {
 }
 
 const char* run_options_help() {
-    return "Usage: tetrisphere [options] [ROM.z64|ROM.zip]\n"
+    return "Usage: tetrisphere [options] [--game=ROM.z64|ROM.zip | ROM.z64|ROM.zip]\n"
            "Without a cached ROM, check beside the executable for a Tetrisphere ROM, then open the selector.\n"
+           "  --game=PATH                      ROM to play (.z64, .v64, .n64 or .zip)\n"
+           "  --prepare                        Import --game into the data folder and exit\n"
+           "                                   without a window; without --game, check the\n"
+           "                                   imported ROM. Prints progress lines.\n"
            "  --fullscreen | --windowed       Override saved window mode for this run\n"
            "  --msaa=off|2x|4x|8x            Multisample antialiasing (also --msaa2x, etc.)\n"
            "  --presentation-filter=nearest|linear|pixel\n"

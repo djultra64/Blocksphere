@@ -24,17 +24,17 @@ I set the project's direction, define its requirements, choose priorities, and m
 
 AI is one of the tools I use throughout this process. The goal is to learn through investigation, experimentation, and iteration, and to build something I can understand and keep improving.
 
-**Blocksphere 1.2.1 is available for Linux and Windows.** [Download Blocksphere](https://github.com/djultra64/Blocksphere/releases/latest). Share bug reports and suggestions through [GitHub Issues](https://github.com/djultra64/Blocksphere/issues).
+**Blocksphere 1.2.2 is available for Linux and Windows.** [Download Blocksphere](https://github.com/djultra64/Blocksphere/releases/latest). Share bug reports and suggestions through [GitHub Issues](https://github.com/djultra64/Blocksphere/issues).
 
-## What's new in 1.2.1
+**How to play:** you need your own unmodified **Tetrisphere USA ROM (NTPE, revision 0)** as `.z64`, `.v64`, `.n64` or `.zip`. Install Blocksphere from [RecompLauncher](https://recomplauncher.com) and drop the ROM on its setup screen, or extract a release and pick the ROM when the game asks for it.
 
-The launcher validates your ROM, installs Blocksphere in a folder you choose,
-and can add it to Steam with artwork suggestions from SteamGridDB. The picker
-credits each artist and also accepts local images.
+## What's new in 1.2.2
 
-The game fixes Linear-filter seams, widescreen medal clipping, and Rescue
-magic placement. Graphics settings now use Apply and offer an Unlimited
-frame-rate mode.
+Blocksphere works with RecompLauncher: the launcher checks and imports your ROM
+once, backs up your progress and settings, and starts the game full screen in
+Big Picture mode. Each download now contains the game, ready to run, with no
+installer. Windows no longer needs the Visual C++ Redistributable, and Linux
+runs on glibc 2.35 or newer, with a single-file AppImage also available.
 
 ## Features
 
@@ -48,8 +48,8 @@ frame-rate mode.
 ## Requirements
 
 - An x86-64 PC with a Vulkan-capable graphics driver.
-- On Linux, glibc 2.43 or newer, SDL3, and D-Bus.
-- On Windows, install the [Microsoft Visual C++ Redistributable (x64)](https://aka.ms/vc14/vc_redist.x64.exe).
+- On Linux, glibc 2.35 or newer and D-Bus. SDL2 is included.
+- On Windows, Windows 10 version 1903 or newer. The Visual C++ runtime is included.
 - Your own **Tetrisphere US NTPE revision 0** ROM. Other regions, revisions, and modified ROMs are not supported.
 
 No ROM, extracted original game assets, save files, or captured audio are distributed with this project. Do not submit those files in issues or pull requests.
@@ -57,10 +57,21 @@ No ROM, extracted original game assets, save files, or captured audio are distri
 ## Getting started
 
 1. Extract the entire package and keep its folders and runtime libraries together.
-2. Run `./blocksphere-launcher` on Linux or `blocksphere-launcher.exe` on Windows.
-3. Select your supported ROM or ZIP, choose an empty writable installation folder, and select **Install**.
-4. To update, install into a new folder and copy your previous installation's `data/` into it before selecting **Play**.
-5. To add the game to Steam, select **Add to Steam**, choose an account, review the artwork, and select **Add**.
+2. Run `./tetrisphere` on Linux or `tetrisphere.exe` on Windows. On Linux you can also run the single-file AppImage.
+3. Select your supported ROM or ZIP when the game asks for it. The game also finds a matching ROM beside the executable, or accepts `--game=PATH`. It imports the ROM once.
+4. To update, extract the new version into a new folder and copy your previous folder's `data/` into it before launching.
+
+### Data folder
+
+Blocksphere keeps everything it writes (the imported ROM, progress, settings, and the logs of the last ten runs) in one folder:
+
+- The `data/` folder beside the game executable, for an extracted release.
+- `recompdata/` inside the game's folder, when RecompLauncher starts it.
+- `~/.local/share/Blocksphere`, when the Linux AppImage runs as a single file.
+
+### RecompLauncher
+
+Blocksphere works with [RecompLauncher](https://recomplauncher.com). The launcher checks your ROM, imports it once, starts the game full screen in Big Picture mode, and backs up your progress and settings. Launcher settings (window mode, anti-aliasing, picture scaling, texture filtering) apply when the game starts from the launcher; "Game's option" keeps the in-game setting. Developer details are in [docs/RECOMPLAUNCHER.md](docs/RECOMPLAUNCHER.md).
 
 Open **Options → Graphics** for graphics settings and **Options → Controls** for controller remapping. Use Apply to save control changes. Restart the game when a setting requests it. Run the game's `--help` for options that apply to one launch.
 
@@ -100,7 +111,7 @@ python3 tools/rom/validate.py /path/to/Tetrisphere.zip
 
 Original ROM data and generated game code remain private. See [release source and build prerequisites](docs/RELEASE_SOURCE.md) for the source bundle, pinned dependencies, and required private inputs.
 
-See [the 1.1.0 release notes](docs/RELEASE_NOTES_1.1.0.md) for the latest changes.
+See [the 1.2.2 release notes](docs/RELEASE_NOTES_1.2.2.md) for the latest changes.
 
 ## Faced challenges
 
@@ -154,6 +165,9 @@ The [full-text notice inventory](THIRD_PARTY_NOTICES.md) preserves the collected
 
 - **Inter** by The Inter Project Authors, licensed under the SIL Open Font License 1.1.
 - **SteamGridDB** hosts the optional artwork suggestions. The launcher credits the individual artists in the picker.
+- **Microsoft Visual C++ Redistributable** files (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`) — Microsoft; shipped app-local in the Windows package under Microsoft's distributable-code terms.
+- [RecompLauncher](https://github.com/elripalda/RecompLauncher) by elripalda and contributors — its developer guide and `recomplauncher.json` format define how Blocksphere is set up and started from the launcher.
+- [AppImageKit / appimagetool](https://github.com/AppImage/appimagetool) — the AppImage community; used to build the Linux AppImage.
 
 ### Research and reference tools
 
