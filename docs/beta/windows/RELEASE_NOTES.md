@@ -5,7 +5,7 @@
   starts the game full screen.
 - Extract and play: this download contains the game itself, ready to run. No installer and no
   Visual C++ Redistributable are needed; the runtime files are included in `lib/`.
-- Paths with accented letters, such as `C:\Users\José`, work.
+- Paths with accented letters, such as a `Juegos José` folder, work.
 - The game keeps logs for its last ten runs in `data\diagnostics\`. Attach the newest one to bug
   reports.
 
