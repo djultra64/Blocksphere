@@ -18,3 +18,30 @@ core
 core.*
 generated/
 /build/
+
+# Logs, temporary files and local outputs
+*.log
+*.tmp
+*.bak
+*.orig
+*.rej
+*~
+build-*/
+/out/
+/dist/
+*.tar.gz
+*.AppImage
+*.exe
+*.dll
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.kate-swp
+
+# Captures
+*.wav
+*.mkv

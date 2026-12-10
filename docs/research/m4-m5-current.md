@@ -572,8 +572,7 @@ modo 4 sólo se etiquetan cuando el contador de jugadores es uno, porque el
 bloque original no tiene esa condición. La misma textura se utiliza en
 el HUD lateral y en resultados
 centrados, así que una regla global basada solo en textura o posición no es
-segura. El diseño y el plan están en `docs/superpowers/specs/2026-09-30-wide-hud-anchors.md`
-y `docs/superpowers/plans/2026-09-30-wide-hud-anchors.md`. No se acredita
+segura. El diseño y el plan se conservan en las notas privadas del proyecto. No se acredita
 cobertura de todos los modos hasta cerrar el inventario y probar el transporte.
 
 La traza posterior aisló el salto intermitente de Rescue: los productores

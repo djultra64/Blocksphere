@@ -74,16 +74,16 @@ class M1EnvironmentTests(unittest.TestCase):
 
     def test_windows_checkout_root_comparison_is_case_insensitive_but_exact(self):
         self.assertTrue(paths_refer_to_same_root(
-            r"C:\Users\RyArcade\Documents\deps\rt64",
-            "c:/users/ryarcade/Documents/deps/rt64",
+            r"C:\Users\Player\Documents\deps\rt64",
+            "c:/users/player/Documents/deps/rt64",
         ))
         self.assertTrue(paths_refer_to_same_root(
-            "/c/Users/RyArcade/Documents/deps/rt64",
-            r"C:\Users\ryarcade\Documents\deps\rt64",
+            "/c/Users/Player/Documents/deps/rt64",
+            r"C:\Users\player\Documents\deps\rt64",
         ))
         self.assertFalse(paths_refer_to_same_root(
-            r"C:\Users\RyArcade\Documents\deps\rt64",
-            r"C:\Users\RyArcade\Documents\deps\N64ModernRuntime",
+            r"C:\Users\Player\Documents\deps\rt64",
+            r"C:\Users\Player\Documents\deps\N64ModernRuntime",
         ))
 
     def test_verify_checkout_reports_missing_repository(self):
