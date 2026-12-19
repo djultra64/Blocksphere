@@ -277,6 +277,15 @@ set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES LANGUAGE CXX)
 # example -O0 or -O1 to rule out optimiser differences between architectures.
 set(TETRISPHERE_RECOMP_EXTRA_FLAGS "" CACHE STRING
     "Extra compiler options for N64Recomp-generated sources (diagnostic)")
+# The generated code accesses N64 memory through 32-, 16- and 8-bit pointers
+# to the same bytes, which breaks C's strict aliasing rules. On arm64 the
+# optimiser reorders such accesses: pieces got the wrong shape and positions
+# on Apple Silicon. Turn type-based alias analysis off there.
+set(TETRISPHERE_RECOMP_ARCH_FLAGS "")
+if(NOT MSVC AND NOT _tetrisphere_target_arches MATCHES "^(x86_64|amd64|AMD64|i[3-6]86)$")
+    set(TETRISPHERE_RECOMP_ARCH_FLAGS "-fno-strict-aliasing")
+endif()
+set(TETRISPHERE_RECOMP_OPTIONS -w ${TETRISPHERE_RECOMP_ARCH_FLAGS} ${TETRISPHERE_RECOMP_EXTRA_FLAGS})
 if(MSVC)
     set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS "/W0")
 else()
@@ -284,9 +293,10 @@ else()
         # Keep Clang from discarding the recompiled functions when the
         # generated .c files are compiled as C++ (see the header).
         set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS
-            "-w;-include${CMAKE_SOURCE_DIR}/include/tetrisphere/clang_recomp_func.h;${TETRISPHERE_RECOMP_EXTRA_FLAGS}")
+            "${TETRISPHERE_RECOMP_OPTIONS};-include${CMAKE_SOURCE_DIR}/include/tetrisphere/clang_recomp_func.h")
     else()
-        set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
+        set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS
+            "${TETRISPHERE_RECOMP_OPTIONS}")
     endif()
 endif()
 

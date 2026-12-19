@@ -1,8 +1,8 @@
 # Building Blocksphere on macOS (Intel and Apple Silicon)
 
 > This macOS port was prepared with AI assistance (Claude Code). It has been
-> built and played on an Intel Mac; Apple Silicon support is new and not yet
-> verified. Expect to report build errors and iterate.
+> built and played on an Intel Mac and an Apple Silicon (M5) Mac. Expect to
+> report build errors and iterate on other machines.
 > Original port work and project direction: **djultra64**.
 
 This guide builds the game from your own **Tetrisphere US NTPE revision 0**
@@ -19,13 +19,30 @@ processor. Only steps 1 and 6 differ:
 
 | | Intel Mac | Apple Silicon Mac (M1 or later) |
 |---|---|---|
-| Tested on | MacBook Pro, Intel Iris Plus, macOS 11.7 Big Sur | Not yet tested; please report results |
+| Tested on | MacBook Pro, Intel Iris Plus, macOS 11.7 Big Sur | MacBook Pro, M5, current macOS |
 | Xcode | 13.2.1 (the newest for Big Sur) | The current Xcode for your macOS |
 | Architecture in step 6 | `x86_64` | `arm64` |
 
 Both builds target macOS 11 or later. On Apple Silicon, the RSP vector code
 uses `sse2neon` (bundled with N64ModernRuntime) in place of x86 SSE4.1, and
 RT64 compiles its shaders with its arm64 tools.
+
+The arm64 build also compiles the recompiled game code so that it computes
+exactly what the Intel build does:
+
+- `-fno-strict-aliasing`. The recompiled code reads and writes the same N64
+  memory through 32-, 16- and 8-bit pointers. With strict aliasing, Clang's
+  arm64 optimiser reordered those accesses: pieces had the wrong shape, the
+  alignment sound repeated and effects inside the sphere pointed the wrong
+  way. This was the cause of the visible problems.
+- `-ffp-contract=off`, so multiply and add are not fused (x86-64 has no FMA
+  in this build).
+- Float-to-integer conversions return the x86-64 results for NaN and
+  out-of-range values (`include/tetrisphere/clang_recomp_func.h`).
+  `TETRISPHERE_DEBUG_FCVT=1` logs such conversions.
+
+`-DTETRISPHERE_RECOMP_EXTRA_FLAGS=...` adds compiler options for the
+recompiled code only, for example `-O1` when investigating a similar problem.
 
 ## What differs from the Linux protocol
 
