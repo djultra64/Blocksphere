@@ -778,6 +778,8 @@ if(MICROCODE_LIVE_ENABLED)
         # keeping the pinned RT64 checkout unmodified:
         # 1. plume enables argument-buffer Tier 2 whenever the GPU reports it,
         #    but that path calls gpuResourceID, which exists only on macOS 13+.
+        #    PLUME_FORCE_ARGUMENT_BUFFERS_TIER1=1 uses the Tier 1 path (the one
+        #    verified on Big Sur) on newer macOS too, for comparison.
         # 2. Timestamp query results are read with NSData mutableBytes.
         # 3. Partial clears bind their own pipeline and depth state, then
         #    restore the state cache, so the next draw skips rebinding its
@@ -793,7 +795,7 @@ if(MICROCODE_LIVE_ENABLED)
         set(PLUME_PATCH_OLD_1
             "useArgumentBuffersTier2 = mtl->argumentBuffersSupport() == MTL::ArgumentBuffersTier2;")
         set(PLUME_PATCH_NEW_1
-            "useArgumentBuffersTier2 = osVersion.majorVersion >= 13 && mtl->argumentBuffersSupport() == MTL::ArgumentBuffersTier2;")
+            "useArgumentBuffersTier2 = osVersion.majorVersion >= 13 && std::getenv(\"PLUME_FORCE_ARGUMENT_BUFFERS_TIER1\") == nullptr && mtl->argumentBuffersSupport() == MTL::ArgumentBuffersTier2;")
         # resolveCounterRange can return an immutable NSData (e.g. on Big Sur),
         # which has no mutableBytes; read it through CoreFoundation instead and
         # never copy more than it holds.
