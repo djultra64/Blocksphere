@@ -222,6 +222,8 @@ public:
         RT64::Application::Core core{};
 #ifdef _WIN32
         core.window = window.window;
+#elif defined(__APPLE__)
+        core.window = plume::RenderWindow{window.window, window.view};
 #else
         core.window = window;
 #endif
@@ -259,7 +261,17 @@ public:
         config.appId = "tetrisphere-m1";
         config.useConfigurationFile = false;
         app_ = std::make_unique<RT64::Application>(core, config);
+#ifdef __APPLE__
+        app_->userConfig.graphicsAPI = RT64::UserConfiguration::GraphicsAPI::Metal;
+        // RT64's "idle work" submits a dummy compute dispatch about every
+        // millisecond from its own thread to keep some PC GPUs from
+        // downclocking. On an Intel Mac (Iris Plus, macOS 11) the driver
+        // crashed inside that dispatch while another RT64 thread created a
+        // command buffer. TETRISPHERE_RT64_IDLE_WORK=1 turns it back on.
+        app_->userConfig.idleWorkActive = std::getenv("TETRISPHERE_RT64_IDLE_WORK") != nullptr;
+#else
         app_->userConfig.graphicsAPI = RT64::UserConfiguration::GraphicsAPI::Vulkan;
+#endif
         app_->userConfig.resolution = RT64::UserConfiguration::Resolution::WindowIntegerScale;
         app_->userConfig.aspectRatio = RT64::UserConfiguration::AspectRatio::Original;
         app_->userConfig.displayBuffering = RT64::UserConfiguration::DisplayBuffering::Triple;
@@ -316,14 +328,22 @@ public:
                          app_->userConfig.threePointFiltering ? "true" : "false");
             std::fflush(stdout);
         }
+#ifdef __APPLE__
+        chosen_api = ultramodern::renderer::GraphicsApi::Metal;
+#else
         chosen_api = ultramodern::renderer::GraphicsApi::Vulkan;
+#endif
         if (setup_result != ultramodern::renderer::SetupResult::Success) {
             diagnostic_log().error("rt64_setup_failed");
             app_.reset();
         } else {
             diagnostic_log().gpu(app_->device->getDescription().name);
             std::fprintf(stdout,
+#ifdef __APPLE__
+                         "{\"event\":\"rt64_device_ready\",\"run_id\":\"%s\",\"api\":\"metal\"}\n",
+#else
                          "{\"event\":\"rt64_device_ready\",\"run_id\":\"%s\",\"api\":\"vulkan\"}\n",
+#endif
                          run_id());
             std::fflush(stdout);
         }

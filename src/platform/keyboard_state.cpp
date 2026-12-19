@@ -1,5 +1,6 @@
 #include "tetrisphere/keyboard_state.h"
 #include "tetrisphere/linux_platform.h"
+#include "tetrisphere/input_override.h"
 
 namespace tetrisphere {
 namespace {
@@ -56,7 +57,18 @@ bool pressed(std::uint32_t keys, MagicControl control) {
 
 } // namespace
 
+bool KeyboardState::key_down(SDL_Scancode scancode) const {
+    const auto index = static_cast<std::size_t>(scancode);
+    if (index >= raw_.size() * 64) return false;
+    return (raw_[index / 64].load() & (std::uint64_t{1} << (index % 64))) != 0;
+}
+
 std::uint16_t KeyboardState::buttons() const {
+    if (const InputOverride* mapping = active_input_override();
+        mapping != nullptr && mapping->has_keyboard) {
+        return keyboard_override_buttons(
+            *mapping, [this](SDL_Scancode scancode) { return key_down(scancode); });
+    }
     const auto keys = buttons_.load();
     const auto bindings = controller_bindings();
     auto result = static_cast<std::uint16_t>(keys);
@@ -75,9 +87,21 @@ bool KeyboardState::handle_event(const SDL_Event& event) {
     if (event.type == SDL_WINDOWEVENT &&
         event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
         buttons_.store(0);
+        for (auto& word : raw_) word.store(0);
         return false;
     }
     if (event.type != SDL_KEYDOWN && event.type != SDL_KEYUP) return false;
+    const auto scancode = event.key.keysym.scancode;
+    const auto index = static_cast<std::size_t>(scancode);
+    if (index < raw_.size() * 64) {
+        const auto mask = std::uint64_t{1} << (index % 64);
+        if (event.type == SDL_KEYDOWN) raw_[index / 64].fetch_or(mask);
+        else raw_[index / 64].fetch_and(~mask);
+    }
+    if (const InputOverride* mapping = active_input_override();
+        mapping != nullptr && mapping->has_keyboard) {
+        return event.type == SDL_KEYDOWN && keyboard_override_uses(*mapping, scancode);
+    }
     const auto bit = bit_for(event.key.keysym.scancode);
     if (bit == 0) return false;
     if (event.type == SDL_KEYDOWN) {

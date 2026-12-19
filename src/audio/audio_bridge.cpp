@@ -1,6 +1,6 @@
 #include "tetrisphere/microcode.h"
 
-#include <bit>
+#include <cstring>
 #include <cstddef>
 
 namespace tetrisphere {
@@ -52,7 +52,9 @@ std::optional<std::vector<std::int16_t>> decode_pcm_samples(
         const auto high = static_cast<std::uint16_t>(
             std::uint16_t{rdram[range.address + offset + 1]} << 8);
         const auto bits = static_cast<std::uint16_t>(low | high);
-        samples.push_back(std::bit_cast<std::int16_t>(bits));
+        std::int16_t sample = 0;
+        std::memcpy(&sample, &bits, sizeof(sample));  // std::bit_cast needs a newer libc++
+        samples.push_back(sample);
     }
     return samples;
 }

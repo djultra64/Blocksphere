@@ -76,7 +76,14 @@ std::string download(std::string_view path, std::size_t limit) {
     std::array<char*, arguments.size() + 1> argv{};
     for (std::size_t i = 0; i < arguments.size(); ++i) argv[i] = arguments[i].data();
     int descriptors[2]{};
+#ifdef __APPLE__
+    // macOS has no pipe2; set close-on-exec right after creating the pipe.
+    if (pipe(descriptors) != 0) return {};
+    fcntl(descriptors[0], F_SETFD, FD_CLOEXEC);
+    fcntl(descriptors[1], F_SETFD, FD_CLOEXEC);
+#else
     if (pipe2(descriptors, O_CLOEXEC) != 0) return {};
+#endif
     posix_spawn_file_actions_t actions{};
     const int init = posix_spawn_file_actions_init(&actions);
     pid_t child = 0;
