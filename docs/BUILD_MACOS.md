@@ -138,7 +138,7 @@ cmake --version; ninja --version; python3 --version
 ## 2. Get the source and SDL2
 
 ```bash
-git clone -b macos-port https://github.com/OmskInfo/Blocksphere.git
+git clone https://github.com/OmskInfo/Blocksphere.git
 ```
 
 ```bash
