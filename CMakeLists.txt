@@ -16,6 +16,11 @@ if(NOT MSVC)
         set(TETRISPHERE_SIMD_FLAGS -Xarch_x86_64 -msse4.1)
     elseif(_tetrisphere_target_arches MATCHES "^(x86_64|amd64|AMD64|i[3-6]86)$")
         set(TETRISPHERE_SIMD_FLAGS -msse4.1)
+    else()
+        # arm64 has fused multiply-add, which Clang uses by default and which
+        # rounds differently. The x86-64 build (no FMA) is the reference, so
+        # keep separate multiply and add for identical game arithmetic.
+        set(TETRISPHERE_SIMD_FLAGS -ffp-contract=off)
     endif()
     message(STATUS "Tetrisphere target architecture: ${_tetrisphere_target_arches}")
 endif()
