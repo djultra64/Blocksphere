@@ -273,6 +273,10 @@ if(NOT GENERATED_RECOMP_SOURCES)
     message(FATAL_ERROR "No genuine N64Recomp funcs_*.c files found")
 endif()
 set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES LANGUAGE CXX)
+# Diagnostic: extra compiler options for the recompiled game code only, for
+# example -O0 or -O1 to rule out optimiser differences between architectures.
+set(TETRISPHERE_RECOMP_EXTRA_FLAGS "" CACHE STRING
+    "Extra compiler options for N64Recomp-generated sources (diagnostic)")
 if(MSVC)
     set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS "/W0")
 else()
@@ -280,7 +284,7 @@ else()
         # Keep Clang from discarding the recompiled functions when the
         # generated .c files are compiled as C++ (see the header).
         set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS
-            "-w;-include${CMAKE_SOURCE_DIR}/include/tetrisphere/clang_recomp_func.h")
+            "-w;-include${CMAKE_SOURCE_DIR}/include/tetrisphere/clang_recomp_func.h;${TETRISPHERE_RECOMP_EXTRA_FLAGS}")
     else()
         set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
     endif()
