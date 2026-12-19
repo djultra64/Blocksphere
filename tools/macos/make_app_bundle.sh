@@ -48,21 +48,15 @@ ditto "$BUILD/lib/SDL2.framework" "$APP/Contents/MacOS/lib/SDL2.framework"
 # Inside an app, SDL reports Contents/Resources as the game's base folder.
 cp "$BUILD/gamecontrollerdb.txt" "$APP/Contents/Resources/gamecontrollerdb.txt"
 
-cat > "$APP/Contents/MacOS/Tetrisphere" <<'LAUNCHER'
-#!/bin/bash
-DATA="$HOME/Library/Application Support/Blocksphere"
-LOGS="$HOME/Library/Logs/Blocksphere"
-mkdir -p "$DATA" "$LOGS"
-ROM="$DATA/tetrisphere-us.z64"
-if [ ! -f "$ROM" ]; then
-    /usr/bin/osascript -e 'display alert "Tetrisphere" message "The ROM was not found. Place your Tetrisphere (USA) ROM at ~/Library/Application Support/Blocksphere/tetrisphere-us.z64 and open the app again." as critical' >/dev/null
-    exit 1
-fi
-export TETRISPHERE_DATA_DIR="$DATA"
-HERE="$(cd "$(dirname "$0")" && pwd)"
-exec "$HERE/tetrisphere-m1" "$ROM" >"$LOGS/tetrisphere.log" 2>&1
-LAUNCHER
-chmod +x "$APP/Contents/MacOS/Tetrisphere"
+# The app's main executable is a small native launcher, built for the same
+# architecture(s) as the game: arm64 on Apple Silicon, x86_64 on Intel.
+ARCH_FLAGS=()
+for arch in $(lipo -archs "$GAME"); do
+    ARCH_FLAGS+=(-arch "$arch")
+done
+echo "Game architecture: $(lipo -archs "$GAME")"
+clang -O2 -Wall -mmacosx-version-min=11.0 "${ARCH_FLAGS[@]}" \
+    tools/macos/app_launcher.c -o "$APP/Contents/MacOS/Tetrisphere"
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>

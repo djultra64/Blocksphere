@@ -1,6 +1,25 @@
 cmake_minimum_required(VERSION 3.20)
 project(tetrisphere_m1 VERSION 1.2.1 LANGUAGES C CXX)
 
+# The RSP vector unit code needs SSE4.1 on x86-64. On arm64 (Apple Silicon,
+# Linux ARM) N64ModernRuntime uses sse2neon instead, and -msse4.1 is invalid.
+set(TETRISPHERE_SIMD_FLAGS "")
+if(NOT MSVC)
+    if(APPLE AND CMAKE_OSX_ARCHITECTURES)
+        set(_tetrisphere_target_arches "${CMAKE_OSX_ARCHITECTURES}")
+    else()
+        set(_tetrisphere_target_arches "${CMAKE_SYSTEM_PROCESSOR}")
+    endif()
+    list(LENGTH _tetrisphere_target_arches _tetrisphere_arch_count)
+    if(_tetrisphere_arch_count GREATER 1)
+        # Universal macOS build: pass the flag to the x86-64 slice only.
+        set(TETRISPHERE_SIMD_FLAGS -Xarch_x86_64 -msse4.1)
+    elseif(_tetrisphere_target_arches MATCHES "^(x86_64|amd64|AMD64|i[3-6]86)$")
+        set(TETRISPHERE_SIMD_FLAGS -msse4.1)
+    endif()
+    message(STATUS "Tetrisphere target architecture: ${_tetrisphere_target_arches}")
+endif()
+
 # Packaged Linux executables use only an origin-relative runtime path.
 # Suppress CMake's automatic build-tree paths for every other target.
 if(UNIX)
@@ -152,6 +171,10 @@ endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(N64MODERN_RUNTIME "${N64MODERN_RUNTIME_ROOT}")
+# librecomp's rsp_vu.hpp includes <sse2neon.h> on arm64 (Apple Silicon).
+# The header sits in its own folder, so make it visible to every target that
+# compiles RSP code. It is never included on x86-64.
+include_directories(SYSTEM "${N64MODERN_RUNTIME}/thirdparty/sse2neon")
 set(N64MODERN_RUNTIME_RECEIPT
     "${CMAKE_BINARY_DIR}/n64modernruntime-verification.json")
 execute_process(
@@ -1032,7 +1055,7 @@ if(MICROCODE_LIVE_ENABLED)
         target_compile_options(microcode_live_test PRIVATE /W4)
     else()
         target_compile_options(microcode_live_test PRIVATE
-            -Wall -Wextra -Wpedantic -msse4.1)
+            -Wall -Wextra -Wpedantic ${TETRISPHERE_SIMD_FLAGS})
         set_source_files_properties("${TETRISPHERE_RSP_RECOMP_SOURCE}"
             PROPERTIES COMPILE_OPTIONS "-w")
     endif()
@@ -1369,7 +1392,7 @@ if(MICROCODE_LIVE_ENABLED)
         add_dependencies(tetrisphere-m1 verify_microcode_inputs)
     endif()
     if(NOT MSVC)
-        target_compile_options(tetrisphere-m1 PRIVATE -Wall -Wextra -Wpedantic -msse4.1)
+        target_compile_options(tetrisphere-m1 PRIVATE -Wall -Wextra -Wpedantic ${TETRISPHERE_SIMD_FLAGS})
         set_source_files_properties("${TETRISPHERE_RSP_RECOMP_SOURCE}"
             PROPERTIES COMPILE_OPTIONS "-w")
     endif()
