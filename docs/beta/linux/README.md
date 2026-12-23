@@ -1,4 +1,4 @@
-# Blocksphere 1.2.2 — Linux x86-64
+# Blocksphere 1.2.3 — Linux x86-64
 
 This build requires your own **Tetrisphere US NTPE rev0** ROM. It does not contain a ROM, original game assets, saves, or captured media. You need glibc 2.35 or newer (for example Ubuntu 22.04, Steam Deck, or any newer distribution), D-Bus, and a working Vulkan driver. SDL2 is included.
 

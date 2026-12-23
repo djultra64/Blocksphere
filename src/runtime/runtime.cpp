@@ -1,6 +1,7 @@
 #include "tetrisphere/runtime.h"
 #include "tetrisphere/run_identity.h"
 #include "tetrisphere/eeprom_store.h"
+#include "tetrisphere/host_stall.h"
 
 #include "recomp.h"
 #include "ultramodern/ultra64.h"
@@ -431,6 +432,7 @@ void osEepromWrite_recomp(std::uint8_t* rdram, recomp_context* ctx) {
         ctx->r2 = static_cast<gpr>(-1);
         return;
     }
+    const tetrisphere::HostStallTimer stall_timer{"eeprom_write"};
     std::lock_guard lock(tetrisphere::eeprom_mutex);
     for (std::size_t index = 0; index < block_size; ++index) {
         tetrisphere::eeprom[block * block_size + index] = MEM_B(index, ctx->r6);

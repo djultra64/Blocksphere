@@ -1,4 +1,4 @@
-# Blocksphere 1.2.2 — Windows x86-64
+# Blocksphere 1.2.3 — Windows x86-64
 
 This build requires your own **Tetrisphere US NTPE rev0** ROM. It does not contain a ROM, original game assets, saves, or captured media. You need a working Vulkan driver.
 

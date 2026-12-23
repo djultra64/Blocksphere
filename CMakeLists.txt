@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(tetrisphere_m1 VERSION 1.2.2 LANGUAGES C CXX)
+project(tetrisphere_m1 VERSION 1.2.3 LANGUAGES C CXX)
 
 # Packaged Linux executables use only an origin-relative runtime path.
 # Suppress CMake's automatic build-tree paths for every other target.

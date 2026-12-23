@@ -8,6 +8,7 @@
 #include "tetrisphere/qa_virtual_controllers.h"
 #include "tetrisphere/audio_output.h"
 #include "tetrisphere/diagnostic_log.h"
+#include "tetrisphere/host_stall.h"
 #include "tetrisphere/close_game_menu.h"
 
 #include "tetrisphere/rt64_context.h"
@@ -272,6 +273,7 @@ ultramodern::input::connected_device_info_t device_info(int port) {
 }
 
 void set_audio_frequency(std::uint32_t frequency) {
+    const HostStallTimer stall_timer{"audio_device_open"};
     std::lock_guard lock(audio_mutex);
     std::string error;
     if (!audio_output.open(frequency, error)) {
@@ -562,6 +564,19 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
     set_rt64_internal_resolution_scale(
         graphics_internal_scale(active_settings.graphics.resolution));
     ultramodern::renderer::set_graphics_config(graphics);
+
+    // Retry RSP and RDP completions that find the guest scheduler queue full.
+    // Without this the runtime drops them: a host call that holds a guest
+    // thread for several retraces, such as reopening the audio device or
+    // writing a save, lets retraces fill the queue, and the scheduler then
+    // waits forever for a task it believes is still running. Only these two
+    // sources are retried: the scheduler always drains their queue, while the
+    // game points controller and timer events at short-lived queues where a
+    // retried message could circulate without ever being delivered.
+    ultramodern::MessageQueueControl message_queues{};
+    message_queues.requeue_timer = false;
+    message_queues.requeue_si = false;
+    ultramodern::set_message_queue_control(message_queues);
 
     ultramodern::set_callbacks(
         {rsp_init, run_rsp}, {create_rt64_context},

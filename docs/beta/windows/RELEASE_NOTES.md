@@ -1,4 +1,11 @@
-# Blocksphere 1.2.2 — Windows x86-64
+# Blocksphere 1.2.3 — Windows x86-64
+
+- Fixed a freeze that could leave the screen black after finishing a level on some PCs. The game
+  kept running and reading the controller, but the next screen never appeared.
+- The game log now records when saving progress or switching the audio output takes unusually
+  long, which helps with bug reports.
+
+Also in this download, from 1.2.2:
 
 - Play from [RecompLauncher](https://recomplauncher.com): drop your ROM on its setup screen, and
   it is checked, imported once and backed up with your progress and settings. Big Picture mode
