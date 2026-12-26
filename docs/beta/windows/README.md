@@ -1,4 +1,4 @@
-# Blocksphere 1.3.0 — Windows x86-64
+# Blocksphere 1.3.1 — Windows x86-64
 
 This build requires your own **Tetrisphere US NTPE rev0** ROM. It does not contain a ROM, original game assets, saves, or captured media. You need a working Vulkan driver.
 
@@ -15,6 +15,8 @@ New installations start in widescreen (16:9); previously saved aspect settings a
 Open **Options → Settings → Graphics** for graphics settings and **Options → Controls** for remapping and controller layout. Apply saves control changes. Restart the game when a setting requests it.
 
 ## RetroAchievements
+
+Powered by RetroAchievements (retroachievements.org)
 
 Choose **Options > Settings > RetroAchievements** to play in Casual mode. Select each field, type with the keyboard and press Enter to finish or Esc to cancel. Select **Sign In**. The game sends the hash of your validated ROM to identify the set. Leave the account signed out for offline play.
 

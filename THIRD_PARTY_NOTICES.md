@@ -7028,6 +7028,8 @@ freely, subject to the following restrictions:
 
 ## rcheevos v12.5.0
 
+RetroAchievements support powered by RetroAchievements (retroachievements.org)
+
 MIT License
 
 Copyright (c) 2018 RetroAchievements.org

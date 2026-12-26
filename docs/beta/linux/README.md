@@ -1,4 +1,4 @@
-# Blocksphere 1.3.0 — Linux x86-64
+# Blocksphere 1.3.1 — Linux x86-64
 
 This build requires your own **Tetrisphere US NTPE rev0** ROM. It does not contain a ROM, original game assets, saves, or captured media. You need glibc 2.35 or newer (for example Ubuntu 22.04, Steam Deck, or any newer distribution), D-Bus, libcurl, libsecret, and a working Vulkan driver. SDL2 is included.
 
@@ -13,6 +13,8 @@ New installations start in widescreen (16:9); previously saved aspect settings a
 Open **Options → Settings → Graphics** to configure resolution, aspect ratio, refresh, window mode, MSAA and filtering. Open **Options → Controls** to remap actions and select the controller family. Use Apply to save control edits. Restart the game when a setting requests it.
 
 ## RetroAchievements
+
+Powered by RetroAchievements (retroachievements.org)
 
 Choose **Options > Settings > RetroAchievements** to play in Casual mode. Select each field, type with the keyboard and press Enter to finish or Esc to cancel. Select **Sign In**. The game sends the hash of your validated ROM to identify the set. Leave the account signed out for offline play.
 

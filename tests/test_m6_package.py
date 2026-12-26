@@ -156,6 +156,7 @@ class PackageM6Tests(unittest.TestCase):
         self.assertEqual(shipped, repository.read_bytes())
         manifest = json.loads(shipped)
         self.assertEqual(manifest["format"], 1)
+        self.assertIs(manifest["retroachievements"], True)
         self.assertNotIn("game", manifest)
         self.assertEqual(manifest["inputs"][0]["check"]["ids"], ["NTPE"])
 

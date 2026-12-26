@@ -1,13 +1,15 @@
 #!/bin/bash
-# Local builds contain ROM-derived code. Keep the bundle private.
+# Personal builds may import the player ROM. Distribution builds never access it.
 # Usage: bash tools/macos/make_app_bundle.sh [--output DIR] [--build DIR] [--rom PATH]
 set -euo pipefail
 umask 077
+distribution=false
 ROM=".local/m0/tetrisphere-us.z64"
 BUILD=".local/m1/build-macos"
 OUTPUT=".local"
 while [ "$#" -gt 0 ]; do
     case "$1" in
+        --distribution) distribution=true; shift ;;
         --rom) ROM="${2:?Missing ROM path}"; shift 2 ;;
         --build) BUILD="${2:?Missing build directory}"; shift 2 ;;
         --output) OUTPUT="${2:?Missing output directory}"; shift 2 ;;
@@ -80,6 +82,11 @@ if [ -f "$ICON_SOURCE" ]; then
     iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Blocksphere.icns"
 fi
 
+if $distribution; then
+    mkdir -p "$APP/Contents/Resources/licenses"
+    cp LICENSE THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/licenses/"
+    cp recomplauncher.json "$APP/Contents/Resources/"
+fi
 codesign --force --deep --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 
@@ -95,6 +102,10 @@ if os.path.lexists(destination):
 os.rename(source, destination)
 PY
 
+if $distribution; then
+    echo "Created distribution bundle at $DEST"
+    exit 0
+fi
 mkdir -p "$DATA"
 if [ ! -e "$DATA/tetrisphere-us.z64" ] && [ ! -L "$DATA/tetrisphere-us.z64" ]; then
     cp -n "$ROM" "$DATA/tetrisphere-us.z64"

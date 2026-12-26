@@ -101,6 +101,8 @@ The inspector exposes safe live filtering controls. Its changes apply to the cur
 
 ### RetroAchievements
 
+Powered by RetroAchievements (retroachievements.org)
+
 Open **Options > Settings > RetroAchievements**. Play offline by leaving the fields blank. To connect, select each field and type with a keyboard. Press Enter to finish or Esc to cancel. Select **Sign In** to load the existing [Tetrisphere set](https://retroachievements.org/game/10172) in Casual mode. The game identifies your validated ROM locally and sends its RetroAchievements hash. The ROM stays on your PC.
 
 Use Up and Down to browse achievements, Left and Right to skip four entries, and Back to return to Settings. A check mark indicates an earned achievement. A trophy appears during play and the window title briefly shows the achievement name. **Sign Out** is below the last entry. Press Up from the first entry to reach it directly.
@@ -181,6 +183,7 @@ All original game material and associated names and trademarks remain with their
 
 ### Supporting libraries and upstream components
 
+- RetroAchievements support powered by RetroAchievements (retroachievements.org)
 - [rcheevos v12.5.0](https://github.com/RetroAchievements/rcheevos/tree/v12.5.0) by RetroAchievements.org and contributors, MIT. The [recompilation policy](https://docs.retroachievements.org/general/recomps-and-decomps) and [client integration guide](https://github.com/RetroAchievements/rcheevos/wiki/rc_client-integration) inform this implementation. Achievement titles, descriptions and rules come from the RetroAchievements community.
 - [libcurl](https://curl.se/libcurl/) by Daniel Stenberg and contributors, curl license, and optional [libsecret](https://gitlab.gnome.org/GNOME/libsecret) by GNOME contributors, LGPL, provide network and credential services on Linux.
 

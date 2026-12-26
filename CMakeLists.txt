@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(tetrisphere_m1 VERSION 1.3.0 LANGUAGES C CXX)
+project(tetrisphere_m1 VERSION 1.3.1 LANGUAGES C CXX)
 
 # Packaged Linux executables use only an origin-relative runtime path.
 # Suppress CMake's automatic build-tree paths for every other target.
@@ -15,6 +15,7 @@ include(CTest)
 set(TETRISPHERE_SIMD_FLAGS -msse4.1)
 
 if(APPLE)
+    set(BLOCKSPHERE_MACOS_AUDIO_SOURCE "" CACHE FILEPATH "Verified precompiled RSP source for the distribution build")
     set(BLOCKSPHERE_MACOS_RSPRECOMP "" CACHE FILEPATH "RSPRecomp for a Mac build from a private ROM")
     set(mac_arch "${CMAKE_OSX_ARCHITECTURES}")
     if(NOT mac_arch)
@@ -769,6 +770,20 @@ if(MICROCODE_LIVE_ENABLED)
                 --expected-source-identity "${MICROCODE_SOURCE_ID}"
         COMMENT "Verifying exact private microcode inputs"
         VERBATIM)
+elseif(APPLE AND BLOCKSPHERE_MACOS_AUDIO_SOURCE)
+    if(BLOCKSPHERE_MACOS_RSPRECOMP OR TETRISPHERE_ROM)
+        message(FATAL_ERROR "Do not mix the distribution and personal build inputs")
+    endif()
+    set(TETRISPHERE_RSP_RECOMP_SOURCE "${BLOCKSPHERE_MACOS_AUDIO_SOURCE}")
+    file(SHA256 "${TETRISPHERE_RSP_RECOMP_SOURCE}" audio_sha)
+    if(NOT audio_sha STREQUAL "f2a204730f0ba68454b7cdee4613d34b03326f57bffedd56f888019f600d1417")
+        message(FATAL_ERROR "Unexpected audio RSP source")
+    endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${TETRISPHERE_RSP_RECOMP_SOURCE}")
+    add_custom_target(verify_microcode_inputs
+        COMMAND "${CMAKE_COMMAND}" -E compare_files
+            "${TETRISPHERE_RSP_RECOMP_SOURCE}" "${CMAKE_BINARY_DIR}/verified-audio.c")
+    configure_file("${TETRISPHERE_RSP_RECOMP_SOURCE}" "${CMAKE_BINARY_DIR}/verified-audio.c" COPYONLY)
 elseif(APPLE AND BLOCKSPHERE_MACOS_RSPRECOMP)
     # Separate, explicit Mac build path. Never accept a partial set of captures.
     set(TETRISPHERE_RSP_RECOMP_SOURCE "${CMAKE_BINARY_DIR}/audio-rsp-recompiled.c")
@@ -780,7 +795,7 @@ elseif(APPLE AND BLOCKSPHERE_MACOS_RSPRECOMP)
         COMMENT "Checking ROM, audio microcode and regenerated RSP source" VERBATIM)
 endif()
 
-if(MICROCODE_LIVE_ENABLED OR (APPLE AND BLOCKSPHERE_MACOS_RSPRECOMP))
+if(MICROCODE_LIVE_ENABLED OR (APPLE AND (BLOCKSPHERE_MACOS_RSPRECOMP OR BLOCKSPHERE_MACOS_AUDIO_SOURCE)))
     set(RT64_STATIC ON CACHE BOOL "Build locked RT64 statically" FORCE)
     if(APPLE)
         set(RT64_SDL_WINDOW_VULKAN OFF CACHE BOOL "Use native Metal" FORCE)

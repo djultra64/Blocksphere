@@ -17,6 +17,7 @@ jobs:
           - runner: macos-15-intel
             arch: x86_64
     runs-on: ${{ matrix.runner }}
+    environment: macos-build-131
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -32,3 +33,124 @@ jobs:
           cmake --version
           ninja --version
           python3 -m unittest discover -s tests -p test_macos_port.py
+      - name: Prepare private inputs 1
+        shell: bash
+        env:
+          BUILD_PART_00: ${{ secrets.BUILD_PART_00 }}
+          BUILD_PART_01: ${{ secrets.BUILD_PART_01 }}
+          BUILD_PART_02: ${{ secrets.BUILD_PART_02 }}
+          BUILD_PART_03: ${{ secrets.BUILD_PART_03 }}
+          BUILD_PART_04: ${{ secrets.BUILD_PART_04 }}
+          BUILD_PART_05: ${{ secrets.BUILD_PART_05 }}
+          BUILD_PART_06: ${{ secrets.BUILD_PART_06 }}
+        run: |
+          set -eu
+          umask 077
+          printf '%s' "$BUILD_PART_00" "$BUILD_PART_01" "$BUILD_PART_02" "$BUILD_PART_03" "$BUILD_PART_04" "$BUILD_PART_05" "$BUILD_PART_06" > "$RUNNER_TEMP/input.b64"
+      - name: Prepare private inputs 2
+        shell: bash
+        env:
+          BUILD_PART_07: ${{ secrets.BUILD_PART_07 }}
+          BUILD_PART_08: ${{ secrets.BUILD_PART_08 }}
+          BUILD_PART_09: ${{ secrets.BUILD_PART_09 }}
+          BUILD_PART_10: ${{ secrets.BUILD_PART_10 }}
+          BUILD_PART_11: ${{ secrets.BUILD_PART_11 }}
+          BUILD_PART_12: ${{ secrets.BUILD_PART_12 }}
+          BUILD_PART_13: ${{ secrets.BUILD_PART_13 }}
+        run: |
+          set -eu
+          umask 077
+          printf '%s' "$BUILD_PART_07" "$BUILD_PART_08" "$BUILD_PART_09" "$BUILD_PART_10" "$BUILD_PART_11" "$BUILD_PART_12" "$BUILD_PART_13" >> "$RUNNER_TEMP/input.b64"
+      - name: Prepare private inputs 3
+        shell: bash
+        env:
+          BUILD_PART_14: ${{ secrets.BUILD_PART_14 }}
+          BUILD_PART_15: ${{ secrets.BUILD_PART_15 }}
+          BUILD_PART_16: ${{ secrets.BUILD_PART_16 }}
+          BUILD_PART_17: ${{ secrets.BUILD_PART_17 }}
+          BUILD_PART_18: ${{ secrets.BUILD_PART_18 }}
+          BUILD_PART_19: ${{ secrets.BUILD_PART_19 }}
+          BUILD_PART_20: ${{ secrets.BUILD_PART_20 }}
+        run: |
+          set -eu
+          umask 077
+          printf '%s' "$BUILD_PART_14" "$BUILD_PART_15" "$BUILD_PART_16" "$BUILD_PART_17" "$BUILD_PART_18" "$BUILD_PART_19" "$BUILD_PART_20" >> "$RUNNER_TEMP/input.b64"
+      - name: Prepare private inputs 4
+        shell: bash
+        env:
+          BUILD_PART_21: ${{ secrets.BUILD_PART_21 }}
+          BUILD_PART_22: ${{ secrets.BUILD_PART_22 }}
+          BUILD_PART_23: ${{ secrets.BUILD_PART_23 }}
+          BUILD_PART_24: ${{ secrets.BUILD_PART_24 }}
+          BUILD_PART_25: ${{ secrets.BUILD_PART_25 }}
+          BUILD_PART_26: ${{ secrets.BUILD_PART_26 }}
+          BUILD_PART_27: ${{ secrets.BUILD_PART_27 }}
+        run: |
+          set -eu
+          umask 077
+          printf '%s' "$BUILD_PART_21" "$BUILD_PART_22" "$BUILD_PART_23" "$BUILD_PART_24" "$BUILD_PART_25" "$BUILD_PART_26" "$BUILD_PART_27" >> "$RUNNER_TEMP/input.b64"
+      - name: Prepare private inputs 5
+        shell: bash
+        env:
+          BUILD_PART_28: ${{ secrets.BUILD_PART_28 }}
+          BUILD_PART_29: ${{ secrets.BUILD_PART_29 }}
+          BUILD_PART_30: ${{ secrets.BUILD_PART_30 }}
+          BUILD_PART_31: ${{ secrets.BUILD_PART_31 }}
+          BUILD_PART_32: ${{ secrets.BUILD_PART_32 }}
+          BUILD_PART_33: ${{ secrets.BUILD_PART_33 }}
+          BUILD_PART_34: ${{ secrets.BUILD_PART_34 }}
+        run: |
+          set -eu
+          umask 077
+          printf '%s' "$BUILD_PART_28" "$BUILD_PART_29" "$BUILD_PART_30" "$BUILD_PART_31" "$BUILD_PART_32" "$BUILD_PART_33" "$BUILD_PART_34" >> "$RUNNER_TEMP/input.b64"
+      - name: Prepare private inputs 6
+        shell: bash
+        env:
+          BUILD_PART_35: ${{ secrets.BUILD_PART_35 }}
+          BUILD_PART_36: ${{ secrets.BUILD_PART_36 }}
+          BUILD_PART_37: ${{ secrets.BUILD_PART_37 }}
+          BUILD_PART_38: ${{ secrets.BUILD_PART_38 }}
+          BUILD_PART_39: ${{ secrets.BUILD_PART_39 }}
+          BUILD_PART_40: ${{ secrets.BUILD_PART_40 }}
+          BUILD_PART_41: ${{ secrets.BUILD_PART_41 }}
+        run: |
+          set -eu
+          umask 077
+          printf '%s' "$BUILD_PART_35" "$BUILD_PART_36" "$BUILD_PART_37" "$BUILD_PART_38" "$BUILD_PART_39" "$BUILD_PART_40" "$BUILD_PART_41" >> "$RUNNER_TEMP/input.b64"
+      - name: Prepare private inputs 7
+        shell: bash
+        env:
+          BUILD_PART_42: ${{ secrets.BUILD_PART_42 }}
+          BUILD_PART_43: ${{ secrets.BUILD_PART_43 }}
+          BUILD_PART_44: ${{ secrets.BUILD_PART_44 }}
+          BUILD_PART_45: ${{ secrets.BUILD_PART_45 }}
+          BUILD_PART_46: ${{ secrets.BUILD_PART_46 }}
+          BUILD_PART_47: ${{ secrets.BUILD_PART_47 }}
+          BUILD_PART_48: ${{ secrets.BUILD_PART_48 }}
+        run: |
+          set -eu
+          umask 077
+          printf '%s' "$BUILD_PART_42" "$BUILD_PART_43" "$BUILD_PART_44" "$BUILD_PART_45" "$BUILD_PART_46" "$BUILD_PART_47" "$BUILD_PART_48" >> "$RUNNER_TEMP/input.b64"
+      - name: Prepare private inputs 8
+        shell: bash
+        env:
+          BUILD_PART_49: ${{ secrets.BUILD_PART_49 }}
+          BUILD_PART_50: ${{ secrets.BUILD_PART_50 }}
+          BUILD_PART_51: ${{ secrets.BUILD_PART_51 }}
+          BUILD_PART_52: ${{ secrets.BUILD_PART_52 }}
+          BUILD_PART_53: ${{ secrets.BUILD_PART_53 }}
+          BUILD_PART_54: ${{ secrets.BUILD_PART_54 }}
+          BUILD_PART_55: ${{ secrets.BUILD_PART_55 }}
+        run: |
+          set -eu
+          umask 077
+          printf '%s' "$BUILD_PART_49" "$BUILD_PART_50" "$BUILD_PART_51" "$BUILD_PART_52" "$BUILD_PART_53" "$BUILD_PART_54" "$BUILD_PART_55" >> "$RUNNER_TEMP/input.b64"
+      - name: Build and verify macOS app
+        run: bash tools/macos/distribution.sh "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Blocksphere-${{ matrix.arch }}
+          path: dist/Blocksphere-*.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2

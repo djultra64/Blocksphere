@@ -1,6 +1,7 @@
 {
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
+  "retroachievements": true,
   "name": "Blocksphere",
   "repo": "djultra64/Blocksphere",
   "inputs": [
