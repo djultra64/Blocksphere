@@ -28,6 +28,16 @@ cmake -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DTETRISPHERE_GENERATED_DIR="$inputs/functions" \
     -DTETRISPHERE_GENERATION_MANIFEST="$inputs/generation.json" \
     -DBLOCKSPHERE_MACOS_AUDIO_SOURCE="$inputs/audio.c"
+# The legacy x64 DXC depends on a private zlib install name. RT64's pinned
+# universal DXC in the arm64 directory uses system zlib on both architectures.
+# Change only generated Ninja rules, leaving the verified dependency intact.
+dxc="$PWD/.local/deps/rt64/src/contrib/dxc"
+if [[ "$arch" == x86_64 ]]; then
+    sed -i '' -e 's|/dxc/bin/x64/dxc-macos|/dxc/bin/arm64/dxc-macos|g' \
+        -e 's|/dxc/lib/x64:|/dxc/lib/arm64:|g' "$build/build.ninja"
+fi
+lipo "$dxc/bin/arm64/dxc-macos" -verify_arch "$arch"
+DYLD_LIBRARY_PATH="$dxc/lib/arm64" "$dxc/bin/arm64/dxc-macos" --version
 # Never print private compiler input, even if the compiler emits a source excerpt.
 log="$RUNNER_TEMP/compile.log"
 if ! cmake --build "$build" --target tetrisphere-m1 tetrisphere-config achievements_test >"$log" 2>&1; then
@@ -37,7 +47,7 @@ from pathlib import Path
 for line in Path(sys.argv[1]).read_text(errors="replace").splitlines():
     if "blocksphere-private" in line or "verified-audio.c" in line:
         continue
-    if any(word in line for word in ("FAILED:", "error:", "Error:", "ld:", "Undefined symbols", "referenced from:", "ninja:")):
+    if any(word in line for word in ("FAILED:", "error:", "Error:", "ld:", "dyld[", "Library not loaded:", "Reason: tried:", "Undefined symbols", "referenced from:", "ninja:")):
         print(line[:400])
 PY
     exit 1
