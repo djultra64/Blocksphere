@@ -37,11 +37,7 @@ int main(int argc, char** argv) {
     if (index < 0 || SDL_IsGameController(index)) return 4;
     char guid[33];
     SDL_JoystickGetGUIDString(SDL_JoystickGetDeviceGUID(index), guid, sizeof guid);
-#ifdef _WIN32
-    const char* platform = "Windows";
-#else
-    const char* platform = "Linux";
-#endif
+    const char* platform = SDL_GetPlatform();
     auto bundled = root / "gamecontrollerdb.txt";
     auto local = root / "personal.txt";
     auto mapping = [&](int confirm) {

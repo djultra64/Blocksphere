@@ -20,6 +20,9 @@ with tempfile.TemporaryDirectory(dir=sys.argv[2]) as tmp:
         if os.name == 'nt':
             (tools / 'lib').mkdir()
             shutil.copy2(binary.parent / 'lib/SDL2.dll', tools / 'lib/SDL2.dll')
+        elif sys.platform == 'darwin':
+            shutil.copytree(binary.parent / 'lib/SDL2.framework',
+                            tools / 'lib/SDL2.framework', symlinks=True)
     config = root / 'first' / binary.name
     def run(path, *args):
         p = subprocess.run([str(path), *args], env=env, cwd=root,
@@ -60,6 +63,7 @@ with tempfile.TemporaryDirectory(dir=sys.argv[2]) as tmp:
         run(root / 'second' / binary.name, 'graphics', 'msaa', '2x')
         assert (root / 'second/data/settings.dat').is_file(), 'leaked APPIMAGE moved portable data'
         assert not (root / 'unused-user-data/Blocksphere').exists(), 'leaked APPIMAGE used user data'
+    if sys.platform.startswith('linux'):
         # Running from its own mounted (read-only) AppImage: the per-user folder.
         env = dict(env, APPIMAGE=str(root / 'Blocksphere-x86_64.AppImage'),
                    APPDIR=str(root / 'second'))

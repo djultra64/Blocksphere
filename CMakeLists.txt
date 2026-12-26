@@ -1077,10 +1077,6 @@ if(MICROCODE_LIVE_ENABLED OR (APPLE AND (BLOCKSPHERE_MACOS_RSPRECOMP OR BLOCKSPH
             COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_BINARY_DIR}/lib"
             COMMAND /usr/bin/ditto "${framework}" "${CMAKE_BINARY_DIR}/lib/SDL2.framework"
             VERBATIM)
-        add_dependencies(tetrisphere-m1 macos_sdl)
-        add_dependencies(tetrisphere-config macos_sdl)
-        set_target_properties(tetrisphere-m1 tetrisphere-config PROPERTIES
-            BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "@executable_path/lib")
     endif()
     if(WIN32)
         target_link_directories(tetrisphere-config PRIVATE
@@ -1206,6 +1202,16 @@ if(MICROCODE_LIVE_ENABLED OR (APPLE AND (BLOCKSPHERE_MACOS_RSPRECOMP OR BLOCKSPH
     target_link_libraries(controller_slot_test PRIVATE ${TETRISPHERE_SDL_LIBRARIES})
     target_link_libraries(controller_ports_test PRIVATE ${TETRISPHERE_SDL_LIBRARIES})
     target_link_libraries(qa_virtual_controllers_test PRIVATE ${TETRISPHERE_SDL_LIBRARIES})
+    if(APPLE)
+        # Standalone test targets also need the staged SDL framework at runtime.
+        foreach(target tetrisphere-m1 tetrisphere-config audio_output_test
+                controller_mappings_test controller_slot_test controller_ports_test
+                qa_virtual_controllers_test)
+            add_dependencies(${target} macos_sdl)
+            set_target_properties(${target} PROPERTIES
+                BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "@executable_path/lib")
+        endforeach()
+    endif()
     if(WIN32)
         target_link_directories(controller_slot_test PRIVATE
             "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64")

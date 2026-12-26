@@ -62,7 +62,7 @@ runs on glibc 2.35 or newer, with a single-file AppImage also available.
 
 ## Features
 
-- Native executables for Linux and Windows x86-64, with RT64 rendering and recompiled RSP audio.
+- Native executables with RT64 rendering and recompiled RSP audio. Linux and Windows use Vulkan. Experimental macOS builds use Metal.
 - Original gameplay and modes, including Rescue, Hide & Seek, Puzzle, Time Trial, Training, and VS, with local two-player support.
 - 4:3 and 16:9 presentation, with game-specific HUD, pause-image, and framebuffer fixes.
 - Saved graphics settings: resolution, aspect ratio, window mode, refresh request, MSAA, presentation filtering, and texture filtering.
@@ -71,7 +71,8 @@ runs on glibc 2.35 or newer, with a single-file AppImage also available.
 
 ## Requirements
 
-- An x86-64 PC with a Vulkan-capable graphics driver.
+- On Linux and Windows, an x86-64 PC with a Vulkan-capable graphics driver.
+- On macOS, a Metal-capable Mac and the matching build for Apple Silicon (`arm64`) or Intel (`x86_64`). See the [Mac guide](docs/BUILD_MACOS.md) and [Apple Silicon test results](docs/qa/macos-apple-silicon.md).
 - On Linux, glibc 2.35 or newer, D-Bus and libcurl. SDL2 is included. Builds with saved login support also require libsecret.
 - On Windows, Windows 10 version 1903 or newer. The Visual C++ runtime is included.
 - Your own **Tetrisphere US NTPE revision 0** ROM. Other regions, revisions, and modified ROMs are not supported.
@@ -89,9 +90,10 @@ On macOS, follow the [Mac installation instructions](docs/BUILD_MACOS.md). The s
 
 ### Data folder
 
-Blocksphere keeps everything it writes (the imported ROM, progress, settings, and the logs of the last ten runs) in one folder:
+Blocksphere stores the imported ROM, progress, settings and recent diagnostics together.
 
-- The `data/` folder beside the game executable, for an extracted release.
+- The `data/` folder beside the executable for extracted PC releases and the Mac terminal build.
+- `~/Library/Application Support/Blocksphere` for the standalone Mac app. The app also writes a [launch log](docs/BUILD_MACOS.md#optional-personal-app-for-a-manual-build).
 - `recompdata/` inside the game's folder, when RecompLauncher starts it.
 - `~/.local/share/Blocksphere`, when the Linux AppImage runs as a single file.
 
@@ -101,12 +103,7 @@ Blocksphere works with [RecompLauncher](https://recomplauncher.com). The launche
 
 Open **Options → Settings → Graphics** for graphics settings and **Options → Controls** for controller remapping. Use Apply to save control changes. Restart the game when a setting requests it. Run the game's `--help` for options that apply to one launch.
 
-| Shortcut | Action |
-| --- | --- |
-| F11 or Alt+Enter | Toggle fullscreen |
-| F1 | Open or close the RT64 inspector |
-
-The inspector exposes safe live filtering controls. Its changes apply to the current session; use Options for persistent preferences.
+Choose the window mode in Graphics or pass `--fullscreen` or `--windowed` for one launch.
 
 ### RetroAchievements
 

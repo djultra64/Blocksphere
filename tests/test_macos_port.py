@@ -1,6 +1,7 @@
 """Mac build checks that also run on hosts without an Apple SDK."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -15,6 +16,42 @@ ROM = ROOT / ".local/m0/tetrisphere-us.z64"
 
 
 class MacBuildTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("bash"), "Bash unavailable")
+    def test_metal_preflight_requires_a_working_default_compiler(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for tool, body in {
+                "uname": 'if [ "$1" = -m ]; then echo arm64; else echo Darwin; fi',
+                "sysctl": "echo 0",
+                "git": "exit 0",
+                "cmake": "exit 0",
+                "ninja": "exit 0",
+                "python3": "exit 0",
+                "xcrun": """
+                    case "$*" in
+                        *-find*) exit 0 ;;
+                        "--no-cache -sdk macosx metal --version")
+                            if [ "$MODE" = stale ]; then touch refreshed; fi
+                            exit 0 ;;
+                        "-sdk macosx metal --version")
+                            [ "$MODE" = ready ] || [ -f refreshed ] ;;
+                        *) exit 1 ;;
+                    esac
+                """,
+            }.items():
+                path = root / tool
+                path.write_text("#!/bin/sh\n" + body)
+                path.chmod(0o700)
+            for mode in ("ready", "missing", "stale"):
+                with self.subTest(mode=mode):
+                    result = subprocess.run(
+                        ["bash", str(ROOT / "tools/macos/check_toolchain.sh")], cwd=root,
+                        env=dict(os.environ, PATH=tmp + os.pathsep + os.environ["PATH"], MODE=mode),
+                        capture_output=True, text=True)
+                    self.assertEqual(result.returncode, int(mode == "missing"), result.stderr)
+                    if mode == "missing":
+                        self.assertIn("Metal toolchain", result.stderr)
+
     def test_exact_audio_range_only(self):
         block = b"synthetic test"
         spec = {"text_size": len(block), "ucode_sha256": hashlib.sha256(block).hexdigest()}

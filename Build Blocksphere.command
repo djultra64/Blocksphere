@@ -13,11 +13,7 @@ if [[ -e Blocksphere.app || -L Blocksphere.app ]]; then
     echo "Move the existing Blocksphere.app before creating another copy." >&2
     exit 1
 fi
-for tool in xcrun git cmake ninja python3; do
-    command -v "$tool" >/dev/null || { echo "Missing $tool. See docs/BUILD_MACOS.md." >&2; exit 1; }
-done
-xcrun -sdk macosx -find metal >/dev/null
-python3 -c 'import tomllib' || { echo "Python 3.11 or later is required." >&2; exit 1; }
+bash tools/macos/check_toolchain.sh
 rom=.local/m0/tetrisphere-us.z64
 mkdir -p .local/m0 .local/macos
 if [[ ! -f "$rom" ]]; then
