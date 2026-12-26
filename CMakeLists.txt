@@ -486,6 +486,44 @@ if(MSVC)
     endif()
 endif()
 add_dependencies(ultramodern verify_n64modernruntime)
+# arm64: ultramodern reports a graphics task's RSP as finished before RT64
+# has read its display list, assuming the game leaves that memory alone until
+# the RDP is done. On fast Apple Silicon cores Tetrisphere wakes up and reuses
+# the buffers while RT64 still reads them: garbage textures, then a stuck game
+# at level transitions. Compile a copy of events.cpp that reports the RSP as
+# finished after RT64 has processed the display list. The pinned checkout is
+# unchanged. TETRISPHERE_EARLY_SP_COMPLETE=1 restores the original order.
+if(NOT MSVC AND NOT _tetrisphere_target_arches MATCHES "^(x86_64|amd64|AMD64|i[3-6]86)$")
+    set(ULTRAMODERN_EVENTS_ORIGINAL "${N64MODERN_RUNTIME}/ultramodern/src/events.cpp")
+    set(ULTRAMODERN_EVENTS_PATCHED "${CMAKE_BINARY_DIR}/ultramodern-arm64/events.cpp")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ULTRAMODERN_EVENTS_ORIGINAL}")
+    file(READ "${ULTRAMODERN_EVENTS_ORIGINAL}" ULTRAMODERN_EVENTS_SOURCE)
+    set(ULTRAMODERN_EVENTS_OLD_1 "                sp_complete();\n                ultramodern::measure_input_latency();")
+    set(ULTRAMODERN_EVENTS_NEW_1 "                if (tetrisphere_early_sp_complete()) sp_complete();\n                ultramodern::measure_input_latency();")
+    set(ULTRAMODERN_EVENTS_OLD_2 "                dp_complete();\n                // TODO hook the parsed event")
+    set(ULTRAMODERN_EVENTS_NEW_2 "                if (!tetrisphere_early_sp_complete()) sp_complete();\n                dp_complete();\n                // TODO hook the parsed event")
+    foreach(ULTRAMODERN_PATCH_INDEX 1 2)
+        string(FIND "${ULTRAMODERN_EVENTS_SOURCE}" "${ULTRAMODERN_EVENTS_OLD_${ULTRAMODERN_PATCH_INDEX}}" ULTRAMODERN_PATCH_AT)
+        if(ULTRAMODERN_PATCH_AT EQUAL -1)
+            message(FATAL_ERROR "ultramodern events.cpp patch ${ULTRAMODERN_PATCH_INDEX} no longer applies")
+        endif()
+        string(REPLACE "${ULTRAMODERN_EVENTS_OLD_${ULTRAMODERN_PATCH_INDEX}}"
+            "${ULTRAMODERN_EVENTS_NEW_${ULTRAMODERN_PATCH_INDEX}}"
+            ULTRAMODERN_EVENTS_SOURCE "${ULTRAMODERN_EVENTS_SOURCE}")
+    endforeach()
+    set(ULTRAMODERN_EVENTS_SOURCE "#include <cstdlib>\nstatic bool tetrisphere_early_sp_complete() {\n    static const bool enabled = std::getenv(\"TETRISPHERE_EARLY_SP_COMPLETE\") != nullptr;\n    return enabled;\n}\n${ULTRAMODERN_EVENTS_SOURCE}")
+    file(WRITE "${ULTRAMODERN_EVENTS_PATCHED}.staging" "${ULTRAMODERN_EVENTS_SOURCE}")
+    file(COPY_FILE "${ULTRAMODERN_EVENTS_PATCHED}.staging" "${ULTRAMODERN_EVENTS_PATCHED}" ONLY_IF_DIFFERENT)
+    get_target_property(ULTRAMODERN_SOURCES_LIST ultramodern SOURCES)
+    list(TRANSFORM ULTRAMODERN_SOURCES_LIST REPLACE "^.*/src/events\\.cpp$" "${ULTRAMODERN_EVENTS_PATCHED}")
+    list(FIND ULTRAMODERN_SOURCES_LIST "${ULTRAMODERN_EVENTS_PATCHED}" ULTRAMODERN_EVENTS_INDEX)
+    if(ULTRAMODERN_EVENTS_INDEX EQUAL -1)
+        message(FATAL_ERROR "ultramodern events.cpp is not in the ultramodern target")
+    endif()
+    set_property(TARGET ultramodern PROPERTY SOURCES "${ULTRAMODERN_SOURCES_LIST}")
+    # The copy lives outside ultramodern/src; keep its private includes working.
+    target_include_directories(ultramodern PRIVATE "${N64MODERN_RUNTIME}/ultramodern/src")
+endif()
 add_dependencies(tetrisphere_diag verify_n64modernruntime)
 add_dependencies(tetrisphere_diag verify_rt64)
 add_executable(close_game_menu_test tests/close_game_menu_test.cpp
