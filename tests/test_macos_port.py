@@ -7,10 +7,11 @@ import subprocess
 import tempfile
 import unittest
 
-from tools.macos import audio_rsp, patch_metal
+from tools.macos import audio_rsp, patch_metal, patch_ultramodern
 
 ROOT = Path(__file__).resolve().parents[1]
 RT64 = ROOT / ".local/deps/rt64/src"
+ULTRAMODERN = ROOT / ".local/deps/N64ModernRuntime/ultramodern/src"
 ROM = ROOT / ".local/m0/tetrisphere-us.z64"
 
 
@@ -50,6 +51,19 @@ class MacBuildTests(unittest.TestCase):
         patched = patch_metal.patch_raster(raster)
         self.assertNotIn("if (c.alphaBlend) {", patched)
         self.assertIn("RenderBlend::SRC1_ALPHA", patched)
+
+    def test_rejects_changed_events_input(self):
+        with self.assertRaises(ValueError):
+            patch_ultramodern.patch_events("")
+
+    @unittest.skipUnless((ULTRAMODERN / "events.cpp").exists(), "ultramodern unavailable")
+    def test_locked_events_source(self):
+        original = (ULTRAMODERN / "events.cpp").read_text(encoding="utf-8")
+        result = patch_ultramodern.patch_events(original)
+        self.assertEqual(result.count("sp_complete();"), original.count("sp_complete();"))
+        send = result.index("renderer_context->send_dl(&task_action->task);")
+        self.assertLess(send, result.index("sp_complete();\n                dp_complete();"))
+        self.assertNotIn("sp_complete();\n                ultramodern::measure_input_latency();", result)
 
     @unittest.skipUnless(shutil.which("bash"), "Bash unavailable")
     def test_bundle_refuses_existing_app_and_legacy_install(self):
