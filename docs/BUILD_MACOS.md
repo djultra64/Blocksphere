@@ -1,20 +1,30 @@
 # Build Blocksphere on macOS
 
-**Experimental support for Intel and Apple Silicon requires more extensive testing on real Mac hardware.** Blocksphere 1.3.0 ships a build kit. It uses Metal and targets macOS 11 or later. You build the application locally on your Mac.
+**Experimental support for Intel and Apple Silicon requires more extensive testing on real Mac hardware.** Blocksphere uses Metal. Choose the arm64 ZIP for Apple Silicon or the x86_64 ZIP for Intel. Both apps are signed locally for testing and have not been notarized by Apple.
 
 [OmskInfo](https://github.com/djultra64/Blocksphere/pull/2) reported playing
 the original port on an Intel MacBook Pro (Iris Plus, Big Sur) and an M5 Pro
 MacBook Pro. The modes played were unspecified. The integrated release still
 needs testing on both architectures. Mojave is below the deployment target.
 
-## Build from the download
+## Play from the download
+
+1. Download the matching [macOS ZIP](https://github.com/djultra64/Blocksphere/releases/tag/v1.3.1). Extract the app and move it to Applications.
+2. Open Blocksphere. Select your own unmodified Tetrisphere US NTPE revision 0 ROM when asked. Existing personal builds can keep their ROM in ~/Library/Application Support/Blocksphere/tetrisphere-us.z64.
+3. Open **Options > Settings > RetroAchievements** for Casual mode. Sign in with the keyboard. **Remember** stores a token in Keychain when available. **Sign Out** removes it.
+
+Powered by RetroAchievements (retroachievements.org)
+
+RecompLauncher can use the adjacent manifest to start the app with its own data folder and pass setup arguments. For a standalone update keep your Application Support folder. Keep a backup of your saves.
+
+## Build locally from source
 
 Use a native Terminal session with full Xcode, the Metal compiler, Git,
 CMake 3.20 or later, Ninja and Python 3.11 or later on your PATH. The original
 Intel build used Xcode 13.2.1 on Big Sur. Open Xcode once to finish setup.
 If the Metal check fails, install the Metal toolchain in Xcode.
 
-1. Download **Blocksphere-v1.3.0-macOS-Build-Kit.zip** from [the release](https://github.com/djultra64/Blocksphere/releases/tag/v1.3.0) and extract it in a writable folder.
+1. Download the **Source code (zip)** from [the release](https://github.com/djultra64/Blocksphere/releases/tag/v1.3.1) and extract it in a writable folder.
 2. Open Terminal in that folder and run `bash "Build Blocksphere.command"`. Select your own uncompressed, big-endian Tetrisphere US NTPE revision 0 `.z64` ROM. The script verifies the ROM, downloads and verifies SDL2, builds the pinned dependencies and reveals your personal `Blocksphere.app` in Finder.
 3. Open the app. For Casual achievements go to **Options > Settings > RetroAchievements**. Type your credentials with the keyboard and press Enter after each field. **Remember** stores your login token in Keychain when available. Use **Sign Out** to remove it.
 
@@ -27,7 +37,7 @@ xcrun -sdk macosx metal --version
 cmake --version
 ninja --version
 python3 --version
-git clone --branch v1.3.0 --single-branch https://github.com/djultra64/Blocksphere.git Blocksphere-mac
+git clone --branch v1.3.1 --single-branch https://github.com/djultra64/Blocksphere.git Blocksphere-mac
 cd Blocksphere-mac
 mkdir -p .local/macos .local/m0
 ```
@@ -105,7 +115,7 @@ disables RT64 idle dispatches and uses system controller support by default.
 On arm64, sse2neon supplies the vector operations. The build disables fused
 multiply-add and strict aliasing for the generated game code.
 
-The Mac script uses an explicit ROM-based audio path. It verifies the ROM
+The GitHub distribution jobs build from verified generated inputs in a restricted environment. They receive no ROM or diagnostic captures. The local Mac script uses an explicit ROM-based audio path. It verifies the ROM
 and the exact audio microcode range against the project manifests, then
 regenerates and compares the RSP source at build time. This path does not
 run the private graphics and audio capture replay. The existing four-input

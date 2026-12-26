@@ -15,14 +15,14 @@
     }
   ],
   "prepare": {
-    "program": ["tetrisphere.exe", "Blocksphere-x86_64.AppImage", "tetrisphere"],
+    "program": ["tetrisphere.exe", "Blocksphere.app", "Blocksphere-x86_64.AppImage", "tetrisphere"],
     "args": ["--prepare", "--game={input:game}"],
     "label": "Checking and importing your ROM",
     "done": ["{data}/tetrisphere-us-rev0/rom.z64"],
     "keeps_copy": true
   },
   "start": {
-    "program": ["tetrisphere.exe", "Blocksphere-x86_64.AppImage", "tetrisphere"]
+    "program": ["tetrisphere.exe", "Blocksphere.app", "Blocksphere-x86_64.AppImage", "tetrisphere"]
   },
   "saves": ["{data}/tetrisphere-us-rev0.eep", "{data}/settings.dat"],
   "folders": {

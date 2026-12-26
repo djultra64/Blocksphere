@@ -37,7 +37,7 @@ from pathlib import Path
 for line in Path(sys.argv[1]).read_text(errors="replace").splitlines():
     if "blocksphere-private" in line or "verified-audio.c" in line:
         continue
-    if any(word in line for word in ("FAILED:", "error:", "Error:", "ld:", "Undefined symbols", "ninja:")):
+    if any(word in line for word in ("FAILED:", "error:", "Error:", "ld:", "Undefined symbols", "referenced from:", "ninja:")):
         print(line[:400])
 PY
     exit 1
@@ -58,5 +58,10 @@ archive="$PWD/dist/Blocksphere-v$version-macOS-$arch.zip"
 testdir=$(mktemp -d "$RUNNER_TEMP/check.XXXXXXXX")
 ditto -x -k "$archive" "$testdir"
 codesign --verify --deep --strict "$testdir/Blocksphere.app"
-"$testdir/Blocksphere.app/Contents/MacOS/tetrisphere-m1" --help
+launcher="$testdir/Blocksphere.app/Contents/MacOS/Blocksphere"
+"$launcher" --help
+status=0
+RECOMPLAUNCHER=1 RECOMPLAUNCHER_DATA="$testdir/empty profile" "$launcher" --prepare || status=$?
+test "$status" = 66
+cmp recomplauncher.json "$testdir/recomplauncher.json"
 shasum -a 256 "$archive"
