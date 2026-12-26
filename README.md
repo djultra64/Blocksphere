@@ -28,14 +28,19 @@ I set the project's direction, define its requirements, choose priorities, and m
 
 AI is one of the tools I use throughout this process. The goal is to learn through investigation, experimentation, and iteration, and to build something I can understand and keep improving.
 
-**Blocksphere 1.3.0 is available for Linux and Windows, with an experimental macOS build kit.** [Download Blocksphere](https://github.com/djultra64/Blocksphere/releases/latest). Share bug reports and suggestions through [GitHub Issues](https://github.com/djultra64/Blocksphere/issues).
+**Blocksphere 1.3.1 is available for Linux, Windows and macOS (experimental).** [Download Blocksphere](https://github.com/djultra64/Blocksphere/releases/latest). Share bug reports and suggestions through [GitHub Issues](https://github.com/djultra64/Blocksphere/issues).
 
 **How to play:** you need your own unmodified **Tetrisphere USA ROM (NTPE, revision 0)** as `.z64`, `.v64`, `.n64` or `.zip`. Install Blocksphere from [RecompLauncher](https://recomplauncher.com/game/blocksphere) and drop the ROM on its setup screen, or extract a release and pick the ROM when the game asks for it.
+
+## What's new in 1.3.1
+
+- RecompLauncher can identify Blocksphere's Casual RetroAchievements support. Sign in inside the game. RetroAchievements and Recomp Achievements track progress separately.
+- Download [Blocksphere.app for Mac](docs/BUILD_MACOS.md) for Apple Silicon or Intel. **Both builds need more extensive testing on real Mac hardware.**
 
 ## What's new in 1.3.0
 
 - Sign in under **Options > Settings > RetroAchievements** to earn Casual achievements. Graphics is now under **Options > Settings > Graphics**.
-- **macOS needs more extensive testing on real Mac hardware.** The [experimental build kit](docs/BUILD_MACOS.md) creates a personal app on an Intel or Apple Silicon Mac using Xcode and your own uncompressed US revision 0 `.z64` ROM.
+- **macOS needs more extensive testing on real Mac hardware.** The [optional build kit](docs/BUILD_MACOS.md) creates a personal app on an Intel or Apple Silicon Mac using Xcode and your own uncompressed US revision 0 `.z64` ROM.
 
 ## What's new in 1.2.3
 
@@ -71,7 +76,7 @@ No ROM, extracted original game assets, save files, or captured audio are distri
 
 ## Getting started
 
-On macOS, follow the [Mac build kit instructions](docs/BUILD_MACOS.md). The steps below apply to the PC downloads.
+On macOS, follow the [Mac installation instructions](docs/BUILD_MACOS.md). The steps below apply to the PC downloads.
 
 1. Extract the entire package and keep its folders and runtime libraries together.
 2. Run `./tetrisphere` on Linux or `tetrisphere.exe` on Windows. On Linux you can also run the single-file AppImage.
@@ -141,7 +146,7 @@ python3 tools/rom/validate.py /path/to/Tetrisphere.zip
 
 Original ROM data and generated game code remain private. See [release source and build prerequisites](docs/RELEASE_SOURCE.md) for the source bundle, pinned dependencies, and required private inputs.
 
-See [the 1.3.0 release notes](docs/RELEASE_NOTES_1.3.0.md) for the latest changes.
+See [the 1.3.1 release notes](docs/RELEASE_NOTES_1.3.1.md) for the latest changes.
 
 ## Faced challenges
 

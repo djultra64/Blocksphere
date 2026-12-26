@@ -1,8 +1,8 @@
-# Blocksphere 1.3.0 — Windows x86-64
+# Blocksphere 1.3.1 — Windows x86-64
 
-- Added optional RetroAchievements sign-in and Casual achievements for Tetrisphere. Open **Options > Settings > RetroAchievements** to connect, browse progress and sign out.
-- A trophy appears when you earn an achievement. Use **Remember** to keep your login token in the system credential store.
-- Graphics moved to **Options > Settings > Graphics**. Controls remains available directly from Options.
+RecompLauncher can now identify Casual RetroAchievements support. Open **Options > Settings > RetroAchievements** in Blocksphere to connect. Achievements earned here go directly to RetroAchievements and remain separate from Recomp Achievements.
+
+Powered by RetroAchievements (retroachievements.org)
 
 Bring your own Tetrisphere US NTPE revision 0 ROM. Extract the ZIP and open `tetrisphere.exe`.
 To keep your progress from an earlier version, copy its `data` folder into the new game folder
