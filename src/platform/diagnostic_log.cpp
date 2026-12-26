@@ -9,6 +9,12 @@
 namespace tetrisphere {
 namespace {
 
+#ifdef __APPLE__
+constexpr char backend[] = "rt64-metal";
+#else
+constexpr char backend[] = "rt64-vulkan";
+#endif
+
 std::string safe_gpu_name(const std::string& input) {
     std::string result;
     for (const unsigned char character : input) {
@@ -41,7 +47,7 @@ bool DiagnosticLog::start(const std::filesystem::path& path,
     const auto document = nlohmann::json{
         {"schema_version", 1}, {"event", "session_started"},
         {"run_id", run_id}, {"build_id", build_id},
-        {"rom_sha256", rom_sha256}, {"backend", "rt64-vulkan"},
+        {"rom_sha256", rom_sha256}, {"backend", backend},
         {"graphics", {{"resolution", graphics_resolution_name(settings.graphics.resolution)},
                       {"aspect", graphics_aspect_name(settings.graphics.aspect)},
                       {"refresh", graphics_refresh_name(settings.graphics.refresh)},

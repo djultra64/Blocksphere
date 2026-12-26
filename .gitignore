@@ -31,6 +31,7 @@ build-*/
 /dist/
 *.tar.gz
 *.AppImage
+*.app/
 *.exe
 *.dll
 

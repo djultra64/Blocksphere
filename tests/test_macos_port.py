@@ -1,0 +1,68 @@
+"""Mac build checks that also run on hosts without an Apple SDK."""
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+from tools.macos import audio_rsp, patch_metal
+
+ROOT = Path(__file__).resolve().parents[1]
+RT64 = ROOT / ".local/deps/rt64/src"
+ROM = ROOT / ".local/m0/tetrisphere-us.z64"
+
+
+class MacBuildTests(unittest.TestCase):
+    def test_exact_audio_range_only(self):
+        block = b"synthetic test"
+        spec = {"text_size": len(block), "ucode_sha256": hashlib.sha256(block).hexdigest()}
+        prefix = bytes(audio_rsp.AUDIO_OFFSET)
+        self.assertEqual(audio_rsp.extract(prefix + block + b"tail", spec), block)
+        for data in (block, prefix + block[:-1], prefix + b"!" + block):
+            with self.assertRaisesRegex(ValueError, "hash mismatch"):
+                audio_rsp.extract(data, spec)
+
+    @unittest.skipUnless(ROM.is_file(), "private ROM unavailable")
+    def test_private_audio_matches_capture_manifest(self):
+        manifest = json.loads((ROOT / "config/recomp/microcodes.json").read_bytes())
+        audio_rsp.extract(ROM.read_bytes(), manifest["audio"]["rsp_recomp"])
+
+    def test_rejects_ambiguous_or_changed_metal_input(self):
+        for text in ("", "if (c.alphaBlend) {" * 2):
+            with self.assertRaises(ValueError):
+                patch_metal.patch_raster(text)
+        with self.assertRaises(ValueError):
+            patch_metal.patch_plume("")
+
+    @unittest.skipUnless((RT64 / "contrib/plume/plume_metal.cpp").exists(), "RT64 unavailable")
+    def test_locked_metal_sources(self):
+        original = (RT64 / "contrib/plume/plume_metal.cpp").read_text(encoding="utf-8")
+        result = patch_metal.patch_plume(original)
+        self.assertIn("osVersion.majorVersion >= 13", result)
+        self.assertIn("CFDataGetBytePtr", result)
+        self.assertEqual(result.count("stateCache.lastPipelineState = nullptr;"),
+                         original.count("stateCache.lastPipelineState = nullptr;") + 2)
+        self.assertIn("state.depthBiasClamp = 0.0f;", result)
+        self.assertIn("clearColor(i, saved.clearValues[i].color, &full, 1)", result)
+        raster = (RT64 / "render/rt64_raster_shader.cpp").read_text(encoding="utf-8")
+        patched = patch_metal.patch_raster(raster)
+        self.assertNotIn("if (c.alphaBlend) {", patched)
+        self.assertIn("RenderBlend::SRC1_ALPHA", patched)
+
+    @unittest.skipUnless(shutil.which("bash"), "Bash unavailable")
+    def test_bundle_refuses_existing_app_and_legacy_install(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / "Blocksphere.app"
+            app.mkdir()
+            marker = app / "preserve"
+            marker.write_text("untouched")
+            script = ROOT / "tools/macos/make_app_bundle.sh"
+            for args, error in ((["--output", "."], "Refusing to replace"),
+                                (["--install"], "Unknown option")):
+                result = subprocess.run(["bash", "-s", "--", *args], cwd=tmp,
+                                        input=script.read_text(), capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(error, result.stderr)
+                self.assertEqual(marker.read_text(), "untouched")

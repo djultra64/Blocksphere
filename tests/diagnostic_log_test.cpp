@@ -27,6 +27,11 @@ int main(int argc, char** argv) {
     log.audio("reopened");
     std::ifstream input(path);
     std::string line;
+#ifdef __APPLE__
+    constexpr auto expected_backend = "rt64-metal";
+#else
+    constexpr auto expected_backend = "rt64-vulkan";
+#endif
     int lines = 0;
     while (std::getline(input, line)) {
         const auto document = nlohmann::json::parse(line);
@@ -37,7 +42,7 @@ int main(int argc, char** argv) {
              document.at("graphics").at("resolution") != "2160p" ||
              document.at("graphics").at("aspect") != "16:9" ||
              document.at("graphics").at("refresh") != "120" ||
-             document.at("backend") != "rt64-vulkan")) return 1;
+             document.at("backend") != expected_backend)) return 1;
         if (lines == 1 && document.at("gpu") != "AMD Radeon RX 7800 XT") return 1;
         if (line.find("secret") != std::string::npos) return 1;
         ++lines;

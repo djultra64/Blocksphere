@@ -1,6 +1,10 @@
 #include "tetrisphere/microcode.h"
 
+#ifdef __APPLE__
+#include <cstring>
+#else
 #include <bit>
+#endif
 #include <cstddef>
 
 namespace tetrisphere {
@@ -52,7 +56,14 @@ std::optional<std::vector<std::int16_t>> decode_pcm_samples(
         const auto high = static_cast<std::uint16_t>(
             std::uint16_t{rdram[range.address + offset + 1]} << 8);
         const auto bits = static_cast<std::uint16_t>(low | high);
+#ifdef __APPLE__
+        // Big Sur's libc++ lacks std::bit_cast.
+        std::int16_t sample;
+        std::memcpy(&sample, &bits, sizeof(sample));
+        samples.push_back(sample);
+#else
         samples.push_back(std::bit_cast<std::int16_t>(bits));
+#endif
     }
     return samples;
 }

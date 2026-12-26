@@ -1,0 +1,106 @@
+# Build Blocksphere on macOS
+
+This experimental branch builds a native game for **Intel or Apple Silicon**
+using RT64 and Metal. Build on the Mac you plan to use. The target is
+macOS 11 or later. There is no Mac release download.
+
+[OmskInfo](https://github.com/djultra64/Blocksphere/pull/2) reported playing
+the original port on an Intel MacBook Pro (Iris Plus, Big Sur) and an M5 Pro
+MacBook Pro. The modes played were unspecified. This revised branch still
+needs testing on both architectures. Mojave is below the deployment target.
+
+## Prepare a fresh checkout
+
+Use a native Terminal session with full Xcode, the Metal compiler, Git,
+CMake 3.20 or later, Ninja and Python 3.11 or later on your PATH. The original
+Intel build used Xcode 13.2.1 on Big Sur. Open Xcode once to finish setup.
+If the Metal check fails, install the Metal toolchain in Xcode.
+
+```sh
+xcrun -sdk macosx metal --version
+cmake --version
+ninja --version
+python3 --version
+git clone --branch macos-testing --single-branch https://github.com/djultra64/Blocksphere.git Blocksphere-mac
+cd Blocksphere-mac
+mkdir -p .local/macos .local/m0
+```
+
+Mount [SDL2-2.30.11.dmg](https://github.com/libsdl-org/SDL/releases/tag/release-2.30.11).
+Copy the framework with its symlinks intact and supply your own uncompressed,
+big-endian **Tetrisphere US NTPE revision 0** dump. Change the ROM path below.
+Renaming a byte-swapped dump will fail validation.
+
+```sh
+ditto /Volumes/SDL2/SDL2.framework .local/macos/SDL2.framework
+cp "/path/to/your/Tetrisphere.z64" .local/m0/tetrisphere-us.z64
+bash tools/macos/build.sh
+```
+
+The script fetches the pinned dependencies, builds both recompilers, generates
+private code and builds the game and configuration utility. The first run
+also compiles the Metal shaders. Set `CMAKE_BUILD_PARALLEL_LEVEL=4` before
+the build if memory is limited.
+
+## Run and update
+
+```sh
+.local/m1/build-macos/tetrisphere-m1 .local/m0/tetrisphere-us.z64
+```
+
+The terminal build keeps its own saves and settings in
+`.local/m1/build-macos/data`. Use the arrow keys to move, Z to confirm or
+drop, X to cancel or slide, A for magic and Enter to pause. Use `--fullscreen` or
+`--windowed` to override the window mode for a single run. See [Controls](../README.md#controls) for gamepads. This branch
+uses the in-game bindings and ignores the fork's `input.ini`.
+
+For updates on this branch, run `git pull --ff-only` and repeat
+`bash tools/macos/build.sh`. The script reuses the generated game code.
+If generation was interrupted or the generation inputs change, move both
+`.local/m1/macos-generated` and `.local/m1/macos-generated-manifest.json`
+aside before rebuilding. Keep the data directory.
+
+## Optional personal app
+
+```sh
+bash tools/macos/make_app_bundle.sh
+open .local/Blocksphere.app
+```
+
+The script uses the version from the build, signs locally and refuses to
+replace an existing app. To build another copy, use `--output DIR` with a
+fresh folder. You can move the finished app in Finder. Keep it private
+because it contains code generated from your ROM.
+
+The app uses `~/Library/Application Support/Blocksphere` and copies the ROM
+there only if missing. It will use existing saves in that directory, including
+those from the original fork. Back them up before testing or use the terminal
+build for a separate profile. The app log is
+`~/Library/Logs/Blocksphere/blocksphere.log`.
+
+## What to report
+
+Please reply on [PR #2](https://github.com/djultra64/Blocksphere/pull/2)
+with `git rev-parse --short HEAD`, Mac model, chip, macOS and Xcode versions,
+the modes you tried and the first error if a step failed. For a successful
+build, try Training and a Rescue level transition. Check piece shapes,
+occlusion, fullscreen bars, audio and input prompts. Quit via the game menu
+and the window close button in separate runs, then reopen to check settings
+and progress. Mention whether you used Terminal or the app.
+
+Remove personal paths from any error excerpt. Keep ROMs, generated code,
+captures, audio, saves, bundles and full logs private.
+
+## Build details
+
+Xcode 13 compatibility edits and Metal fixes apply to build-tree copies.
+The dependency checkouts stay untouched. macOS uses a non-HiDPI Metal view,
+disables RT64 idle dispatches and uses system controller support by default.
+On arm64, sse2neon supplies the vector operations. The build disables fused
+multiply-add and strict aliasing for the generated game code.
+
+The Mac script uses an explicit ROM-based audio path. It verifies the ROM
+and the exact audio microcode range against the project manifests, then
+regenerates and compares the RSP source at build time. This path does not
+run the private graphics and audio capture replay. The existing four-input
+diagnostic path still requires the complete capture set.

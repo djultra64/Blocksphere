@@ -3,7 +3,7 @@ project(tetrisphere_m1 VERSION 1.2.3 LANGUAGES C CXX)
 
 # Packaged Linux executables use only an origin-relative runtime path.
 # Suppress CMake's automatic build-tree paths for every other target.
-if(UNIX AND NOT APPLE)
+if(UNIX)
     set(CMAKE_SKIP_RPATH FALSE)
     set(CMAKE_SKIP_BUILD_RPATH TRUE)
 else()
@@ -11,6 +11,29 @@ else()
 endif()
 
 include(CTest)
+
+set(TETRISPHERE_SIMD_FLAGS -msse4.1)
+
+if(APPLE)
+    set(BLOCKSPHERE_MACOS_RSPRECOMP "" CACHE FILEPATH "RSPRecomp for a Mac build from a private ROM")
+    set(mac_arch "${CMAKE_OSX_ARCHITECTURES}")
+    if(NOT mac_arch)
+        set(mac_arch "${CMAKE_SYSTEM_PROCESSOR}")
+    endif()
+    if(mac_arch STREQUAL "arm64")
+        # Match the separate multiply and add used by the Intel build.
+        set(TETRISPHERE_SIMD_FLAGS -ffp-contract=off)
+    elseif(NOT mac_arch STREQUAL "x86_64")
+        message(FATAL_ERROR "Choose one native macOS architecture (arm64 or x86_64)")
+    endif()
+
+    # Xcode 13's libc++ (the newest on macOS 11) does not include standard
+    # headers transitively the way newer releases do. Pinned dependencies rely
+    # on that, so pre-include them for every C++ and Objective-C++ source.
+    # This must precede every add_subdirectory() and target in this file.
+    add_compile_options(
+        "$<$<COMPILE_LANGUAGE:CXX,OBJCXX>:-include${CMAKE_SOURCE_DIR}/include/tetrisphere/macos_libcxx_prelude.h>")
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -150,6 +173,9 @@ endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(N64MODERN_RUNTIME "${N64MODERN_RUNTIME_ROOT}")
+if(APPLE AND mac_arch STREQUAL "arm64")
+    include_directories(SYSTEM "${N64MODERN_RUNTIME}/thirdparty/sse2neon")
+endif()
 set(N64MODERN_RUNTIME_RECEIPT
     "${CMAKE_BINARY_DIR}/n64modernruntime-verification.json")
 execute_process(
@@ -247,6 +273,16 @@ if(MSVC)
     set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS "/W0")
 else()
     set_source_files_properties(${GENERATED_RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
+endif()
+
+if(APPLE)
+    set_property(SOURCE ${GENERATED_RECOMP_SOURCES} APPEND PROPERTY COMPILE_OPTIONS
+        "-include${CMAKE_SOURCE_DIR}/include/tetrisphere/clang_recomp_func.h")
+    if(mac_arch STREQUAL "arm64")
+        # Generated code aliases 8/16/32-bit views of the same guest RAM.
+        set_property(SOURCE ${GENERATED_RECOMP_SOURCES} APPEND PROPERTY COMPILE_OPTIONS
+            -fno-strict-aliasing)
+    endif()
 endif()
 
 file(SHA256 "${CMAKE_SOURCE_DIR}/config/recomp/symbols.toml" TETRISPHERE_MAP_ID)
@@ -364,6 +400,13 @@ set(TETRISPHERE_BUILD_INPUTS
     tools/build/build_windows.ps1
     tests/rt64_host_stubs.cpp
 )
+if(APPLE)
+    list(APPEND TETRISPHERE_BUILD_INPUTS
+        include/tetrisphere/clang_recomp_func.h
+        include/tetrisphere/macos_libcxx_prelude.h
+        tools/macos/Metal.cmake tools/macos/N64Recomp.cmake
+        tools/macos/patch_metal.py tools/macos/audio_rsp.py)
+endif()
 set(TETRISPHERE_BUILD_INPUT_PATHS "")
 foreach(INPUT IN LISTS TETRISPHERE_BUILD_INPUTS)
     list(APPEND TETRISPHERE_BUILD_INPUT_PATHS "${CMAKE_SOURCE_DIR}/${INPUT}")
@@ -662,6 +705,14 @@ add_test(NAME rt64_m6_inspector_patch
     COMMAND "${Python3_EXECUTABLE}" -m unittest tests.test_rt64_m6_inspector_patch)
 set_tests_properties(rt64_m6_inspector_patch PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
 
+if(APPLE AND mac_arch STREQUAL "arm64")
+    add_executable(macos_conversions_test tests/macos_conversions_test.cpp)
+    target_include_directories(macos_conversions_test PRIVATE
+        "${CMAKE_SOURCE_DIR}/include" "${N64RECOMP_INCLUDE}")
+    target_compile_options(macos_conversions_test PRIVATE -UNDEBUG)
+    add_test(NAME macos_conversions COMMAND macos_conversions_test)
+endif()
+
 set(MICROCODE_LIVE_INPUTS
     TETRISPHERE_RSP_RECOMP_SOURCE
     TETRISPHERE_GRAPHICS_SNAPSHOT
@@ -713,12 +764,31 @@ if(MICROCODE_LIVE_ENABLED)
                 --expected-source-identity "${MICROCODE_SOURCE_ID}"
         COMMENT "Verifying exact private microcode inputs"
         VERBATIM)
+elseif(APPLE AND BLOCKSPHERE_MACOS_RSPRECOMP)
+    # Separate, explicit Mac build path. Never accept a partial set of captures.
+    set(TETRISPHERE_RSP_RECOMP_SOURCE "${CMAKE_BINARY_DIR}/audio-rsp-recompiled.c")
+    set(mac_audio_command "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/macos/audio_rsp.py"
+        "${TETRISPHERE_ROM}" "${BLOCKSPHERE_MACOS_RSPRECOMP}" "${TETRISPHERE_RSP_RECOMP_SOURCE}")
+    execute_process(COMMAND ${mac_audio_command} COMMAND_ERROR_IS_FATAL ANY)
+    add_custom_target(verify_microcode_inputs ALL
+        COMMAND ${mac_audio_command} --verify
+        COMMENT "Checking ROM, audio microcode and regenerated RSP source" VERBATIM)
+endif()
+
+if(MICROCODE_LIVE_ENABLED OR (APPLE AND BLOCKSPHERE_MACOS_RSPRECOMP))
     set(RT64_STATIC ON CACHE BOOL "Build locked RT64 statically" FORCE)
-    set(RT64_SDL_WINDOW_VULKAN ON CACHE BOOL "Use the host SDL Vulkan window" FORCE)
-    set(NFD_PORTAL ON CACHE BOOL "Use xdg-desktop-portal without GTK headers" FORCE)
+    if(APPLE)
+        set(RT64_SDL_WINDOW_VULKAN OFF CACHE BOOL "Use native Metal" FORCE)
+    else()
+        set(RT64_SDL_WINDOW_VULKAN ON CACHE BOOL "Use the host SDL Vulkan window" FORCE)
+        set(NFD_PORTAL ON CACHE BOOL "Use xdg-desktop-portal without GTK headers" FORCE)
+    endif()
     set(TETRISPHERE_SAVED_BUILD_TESTING "${BUILD_TESTING}")
     set(BUILD_TESTING OFF)
     add_subdirectory("${RT64_ROOT}" "${CMAKE_BINARY_DIR}/rt64" EXCLUDE_FROM_ALL)
+    if(APPLE)
+        include(tools/macos/Metal.cmake)
+    endif()
     add_executable(controls_sprite_compile tools/build/controls_sprite_compile.cpp)
     target_include_directories(controls_sprite_compile PRIVATE "${RT64_ROOT}/src/contrib/stb")
     set(CONTROLS_SPRITE_HEADER "${CMAKE_BINARY_DIR}/controls_sprite_data.h")
@@ -784,6 +854,11 @@ if(MICROCODE_LIVE_ENABLED)
             "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64/SDL2.lib"
             "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64/SDL2main.lib")
     else()
+        if(APPLE)
+            # RT64 finds SDL2 in its own directory scope; repeat the lookup so
+            # SDL2_INCLUDE_DIRS and the SDL2::SDL2 target exist here as well.
+            find_package(SDL2 REQUIRED)
+        endif()
         set(TETRISPHERE_SDL_INCLUDE_DIRS ${SDL2_INCLUDE_DIRS})
         set(TETRISPHERE_SDL_LIBRARIES ${SDL2_LIBRARIES})
     endif()
@@ -796,51 +871,53 @@ if(MICROCODE_LIVE_ENABLED)
             PROPERTY COMPILE_OPTIONS
             "/pathmap:${TETRISPHERE_RSP_SOURCE_DIRECTORY}=generated/rsp")
     endif()
-    add_executable(microcode_live_test
-        tests/microcode_contract_test.cpp
-        tests/rt64_host_stubs.cpp
-        src/graphics/rt64_renderer.cpp
-        src/audio/audio_bridge.cpp
-        "${TETRISPHERE_RSP_RECOMP_SOURCE}"
-        "${N64MODERN_RUNTIME}/librecomp/src/rsp.cpp"
-    )
-    target_compile_definitions(microcode_live_test PRIVATE
-        TETRISPHERE_MICROCODE_LIVE HLSL_CPU
-        IMGUI_IMPL_VULKAN_NO_PROTOTYPES)
-    if(NOT MSVC)
-        target_compile_definitions(microcode_live_test PRIVATE FFX_GCC)
-    else()
-        target_compile_definitions(microcode_live_test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    if(MICROCODE_LIVE_ENABLED)
+        add_executable(microcode_live_test
+            tests/microcode_contract_test.cpp
+            tests/rt64_host_stubs.cpp
+            src/graphics/rt64_renderer.cpp
+            src/audio/audio_bridge.cpp
+            "${TETRISPHERE_RSP_RECOMP_SOURCE}"
+            "${N64MODERN_RUNTIME}/librecomp/src/rsp.cpp"
+        )
+        target_compile_definitions(microcode_live_test PRIVATE
+            TETRISPHERE_MICROCODE_LIVE HLSL_CPU
+            IMGUI_IMPL_VULKAN_NO_PROTOTYPES)
+        if(NOT MSVC)
+            target_compile_definitions(microcode_live_test PRIVATE FFX_GCC)
+        else()
+            target_compile_definitions(microcode_live_test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+        endif()
+        target_include_directories(microcode_live_test PRIVATE
+            "${CMAKE_SOURCE_DIR}/include"
+            "${CMAKE_BINARY_DIR}/src"
+            "${RT64_ROOT}/src"
+            "${RT64_ROOT}/src/contrib"
+            "${RT64_ROOT}/src/contrib/hlslpp/include"
+            "${RT64_ROOT}/src/contrib/imgui"
+            "${RT64_ROOT}/src/contrib/mupen64plus-core/src/api"
+            "${N64MODERN_RUNTIME}/librecomp/include"
+            "${N64MODERN_RUNTIME}/librecomp/include/librecomp"
+            "${N64MODERN_RUNTIME}/ultramodern/include"
+            "${N64RECOMP_INCLUDE}"
+            ${TETRISPHERE_SDL_INCLUDE_DIRS})
+        target_link_libraries(microcode_live_test PRIVATE rt64 ${TETRISPHERE_SDL_LIBRARIES})
+        add_dependencies(microcode_live_test verify_rt64 verify_microcode_inputs)
+        if(MSVC)
+            target_compile_options(microcode_live_test PRIVATE /W4)
+        else()
+            target_compile_options(microcode_live_test PRIVATE
+                -Wall -Wextra -Wpedantic ${TETRISPHERE_SIMD_FLAGS})
+            set_source_files_properties("${TETRISPHERE_RSP_RECOMP_SOURCE}"
+                PROPERTIES COMPILE_OPTIONS "-w")
+        endif()
+        add_test(NAME microcode_live
+            COMMAND microcode_live_test --live
+                "${TETRISPHERE_GRAPHICS_SNAPSHOT}"
+                "${TETRISPHERE_GRAPHICS_COMMANDS}"
+                "${TETRISPHERE_AUDIO_SNAPSHOT}")
+        set_tests_properties(microcode_live PROPERTIES TIMEOUT 15)
     endif()
-    target_include_directories(microcode_live_test PRIVATE
-        "${CMAKE_SOURCE_DIR}/include"
-        "${CMAKE_BINARY_DIR}/src"
-        "${RT64_ROOT}/src"
-        "${RT64_ROOT}/src/contrib"
-        "${RT64_ROOT}/src/contrib/hlslpp/include"
-        "${RT64_ROOT}/src/contrib/imgui"
-        "${RT64_ROOT}/src/contrib/mupen64plus-core/src/api"
-        "${N64MODERN_RUNTIME}/librecomp/include"
-        "${N64MODERN_RUNTIME}/librecomp/include/librecomp"
-        "${N64MODERN_RUNTIME}/ultramodern/include"
-        "${N64RECOMP_INCLUDE}"
-        ${TETRISPHERE_SDL_INCLUDE_DIRS})
-    target_link_libraries(microcode_live_test PRIVATE rt64 ${TETRISPHERE_SDL_LIBRARIES})
-    add_dependencies(microcode_live_test verify_rt64 verify_microcode_inputs)
-    if(MSVC)
-        target_compile_options(microcode_live_test PRIVATE /W4)
-    else()
-        target_compile_options(microcode_live_test PRIVATE
-            -Wall -Wextra -Wpedantic -msse4.1)
-        set_source_files_properties("${TETRISPHERE_RSP_RECOMP_SOURCE}"
-            PROPERTIES COMPILE_OPTIONS "-w")
-    endif()
-    add_test(NAME microcode_live
-        COMMAND microcode_live_test --live
-            "${TETRISPHERE_GRAPHICS_SNAPSHOT}"
-            "${TETRISPHERE_GRAPHICS_COMMANDS}"
-            "${TETRISPHERE_AUDIO_SNAPSHOT}")
-    set_tests_properties(microcode_live PROPERTIES TIMEOUT 15)
 
     add_executable(tetrisphere-m1
         src/diagnostic/main.cpp
@@ -933,9 +1010,13 @@ if(MICROCODE_LIVE_ENABLED)
     target_link_libraries(tetrisphere-m1 PRIVATE ultramodern rt64
                           tetrisphere_miniz
                           ${TETRISPHERE_SDL_LIBRARIES})
+    if(APPLE)
+        target_link_libraries(tetrisphere-m1 PRIVATE "-framework CoreFoundation"
+            "-framework AppKit" "-framework QuartzCore")
+    endif()
     add_executable(audio_output_test tests/audio_output_test.cpp
         src/platform/audio_output.cpp)
-    if(NOT WIN32)
+    if(NOT WIN32 AND NOT APPLE)
         find_path(TETRISPHERE_AUDIO_SDL_INCLUDE SDL.h
             HINTS "/home/linuxbrew/.linuxbrew/include" PATH_SUFFIXES SDL2)
         find_library(TETRISPHERE_AUDIO_SDL_LIBRARY SDL2
@@ -965,11 +1046,25 @@ if(MICROCODE_LIVE_ENABLED)
             BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN/lib")
         set_target_properties(tetrisphere-config PROPERTIES
             BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN/lib")
+    elseif(APPLE)
+        # One copy shared by the executables, even in a parallel build.
+        set(framework "${CMAKE_SOURCE_DIR}/.local/macos/SDL2.framework")
+        if(NOT EXISTS "${framework}/Versions/A/SDL2")
+            message(FATAL_ERROR "Copy SDL2.framework into .local/macos as described in docs/BUILD_MACOS.md")
+        endif()
+        add_custom_target(macos_sdl
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_BINARY_DIR}/lib"
+            COMMAND /usr/bin/ditto "${framework}" "${CMAKE_BINARY_DIR}/lib/SDL2.framework"
+            VERBATIM)
+        add_dependencies(tetrisphere-m1 macos_sdl)
+        add_dependencies(tetrisphere-config macos_sdl)
+        set_target_properties(tetrisphere-m1 tetrisphere-config PROPERTIES
+            BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "@executable_path/lib")
     endif()
     if(WIN32)
         target_link_directories(tetrisphere-config PRIVATE
             "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64")
-    else()
+    elseif(NOT APPLE)
         find_path(TETRISPHERE_CONFIG_SDL_INCLUDE SDL.h
             HINTS "/home/linuxbrew/.linuxbrew/include" PATH_SUFFIXES SDL2)
         find_library(TETRISPHERE_CONFIG_SDL_LIBRARY SDL2
@@ -985,46 +1080,50 @@ if(MICROCODE_LIVE_ENABLED)
     add_test(NAME config_cli
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/config_cli_test.py"
                 $<TARGET_FILE:tetrisphere-config> "${CMAKE_CURRENT_BINARY_DIR}")
-    add_executable(blocksphere-launcher WIN32
-        src/launcher/main.cpp src/launcher/launcher_backend.cpp src/launcher/steam_artwork.cpp
-        src/platform/rom_input.cpp src/platform/rom_cache.cpp
-        src/platform/controller_mappings.cpp src/platform/input_mapping.cpp
-        "${RT64_ROOT}/src/contrib/imgui/backends/imgui_impl_sdl2.cpp"
-        "${RT64_ROOT}/src/contrib/imgui/backends/imgui_impl_sdlrenderer2.cpp")
-    target_include_directories(blocksphere-launcher PRIVATE
-        "${CMAKE_SOURCE_DIR}/include" "${RT64_ROOT}/src" "${RT64_ROOT}/src/imgui"
-        "${RT64_ROOT}/src/contrib/imgui" "${RT64_ROOT}/src/contrib/imgui/backends"
-        "${RT64_ROOT}/src/contrib/stb" "${RT64_ROOT}/src/contrib/miniz"
-        ${TETRISPHERE_SDL_INCLUDE_DIRS} ${TETRISPHERE_CONFIG_SDL_INCLUDE})
-    target_compile_definitions(blocksphere-launcher PRIVATE BLOCKSPHERE_VERSION="${PROJECT_VERSION}")
-    target_link_libraries(blocksphere-launcher PRIVATE rt64 tetrisphere_miniz
-        ${TETRISPHERE_SDL_LIBRARIES} ${TETRISPHERE_CONFIG_SDL_LIBRARY})
-    add_dependencies(blocksphere-launcher verify_rt64)
-    if(WIN32)
-        target_include_directories(blocksphere-launcher PRIVATE "${RT64_ROOT}/src/contrib")
-        target_compile_definitions(blocksphere-launcher PRIVATE NOMINMAX)
-        target_link_directories(blocksphere-launcher PRIVATE
-            "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64")
-        configure_file(assets/launcher/icon.rc.in launcher-icon.rc @ONLY)
-        target_sources(blocksphere-launcher PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/launcher-icon.rc")
-        target_link_libraries(blocksphere-launcher PRIVATE Advapi32 winhttp)
-        if(MSVC)
-            target_compile_options(blocksphere-launcher PRIVATE /utf-8)
+    # The Windows/Linux package installer expects a release payload. The Mac
+    # build uses its native personal bundle instead.
+    if(NOT APPLE)
+        add_executable(blocksphere-launcher WIN32
+            src/launcher/main.cpp src/launcher/launcher_backend.cpp src/launcher/steam_artwork.cpp
+            src/platform/rom_input.cpp src/platform/rom_cache.cpp
+            src/platform/controller_mappings.cpp src/platform/input_mapping.cpp
+            "${RT64_ROOT}/src/contrib/imgui/backends/imgui_impl_sdl2.cpp"
+            "${RT64_ROOT}/src/contrib/imgui/backends/imgui_impl_sdlrenderer2.cpp")
+        target_include_directories(blocksphere-launcher PRIVATE
+            "${CMAKE_SOURCE_DIR}/include" "${RT64_ROOT}/src" "${RT64_ROOT}/src/imgui"
+            "${RT64_ROOT}/src/contrib/imgui" "${RT64_ROOT}/src/contrib/imgui/backends"
+            "${RT64_ROOT}/src/contrib/stb" "${RT64_ROOT}/src/contrib/miniz"
+            ${TETRISPHERE_SDL_INCLUDE_DIRS} ${TETRISPHERE_CONFIG_SDL_INCLUDE})
+        target_compile_definitions(blocksphere-launcher PRIVATE BLOCKSPHERE_VERSION="${PROJECT_VERSION}")
+        target_link_libraries(blocksphere-launcher PRIVATE rt64 tetrisphere_miniz
+            ${TETRISPHERE_SDL_LIBRARIES} ${TETRISPHERE_CONFIG_SDL_LIBRARY})
+        add_dependencies(blocksphere-launcher verify_rt64)
+        if(WIN32)
+            target_include_directories(blocksphere-launcher PRIVATE "${RT64_ROOT}/src/contrib")
+            target_compile_definitions(blocksphere-launcher PRIVATE NOMINMAX)
+            target_link_directories(blocksphere-launcher PRIVATE
+                "${RT64_ROOT}/src/contrib/mupen64plus-win32-deps/SDL2-2.26.3/lib/x64")
+            configure_file(assets/launcher/icon.rc.in launcher-icon.rc @ONLY)
+            target_sources(blocksphere-launcher PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/launcher-icon.rc")
+            target_link_libraries(blocksphere-launcher PRIVATE Advapi32 winhttp)
+            if(MSVC)
+                target_compile_options(blocksphere-launcher PRIVATE /utf-8)
+            endif()
+        else()
+            set_target_properties(blocksphere-launcher PROPERTIES
+                BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN/lib")
         endif()
-    else()
-        set_target_properties(blocksphere-launcher PROPERTIES
-            BUILD_WITH_INSTALL_RPATH TRUE INSTALL_RPATH "$ORIGIN/lib")
+        add_custom_command(TARGET blocksphere-launcher POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:blocksphere-launcher>/launcher-assets"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_SOURCE_DIR}/assets/launcher/Inter.ttf"
+                "${CMAKE_SOURCE_DIR}/assets/launcher/OFL-Inter.txt"
+                "$<TARGET_FILE_DIR:blocksphere-launcher>/launcher-assets"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_SOURCE_DIR}/assets/branding/tetrisphere-official-icon.png"
+                "$<TARGET_FILE_DIR:blocksphere-launcher>/launcher-assets/icon.png"
+            VERBATIM)
     endif()
-    add_custom_command(TARGET blocksphere-launcher POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:blocksphere-launcher>/launcher-assets"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${CMAKE_SOURCE_DIR}/assets/launcher/Inter.ttf"
-            "${CMAKE_SOURCE_DIR}/assets/launcher/OFL-Inter.txt"
-            "$<TARGET_FILE_DIR:blocksphere-launcher>/launcher-assets"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${CMAKE_SOURCE_DIR}/assets/branding/tetrisphere-official-icon.png"
-            "$<TARGET_FILE_DIR:blocksphere-launcher>/launcher-assets/icon.png"
-        VERBATIM)
     add_test(NAME portable_data
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tests/portable_data_test.py"
                 $<TARGET_FILE:tetrisphere-config> "${CMAKE_CURRENT_BINARY_DIR}")
@@ -1114,7 +1213,7 @@ if(MICROCODE_LIVE_ENABLED)
     add_dependencies(tetrisphere-m1 verify_n64modernruntime verify_rt64
                      verify_microcode_inputs)
     if(NOT MSVC)
-        target_compile_options(tetrisphere-m1 PRIVATE -Wall -Wextra -Wpedantic -msse4.1)
+        target_compile_options(tetrisphere-m1 PRIVATE -Wall -Wextra -Wpedantic ${TETRISPHERE_SIMD_FLAGS})
         set_source_files_properties("${TETRISPHERE_RSP_RECOMP_SOURCE}"
             PROPERTIES COMPILE_OPTIONS "-w")
     endif()

@@ -109,6 +109,8 @@ Saved remapping overrides these defaults. In Options → Controls, choose Auto, 
 
 ## Development
 
+An [experimental macOS build guide](docs/BUILD_MACOS.md) covers Intel and Apple Silicon. This source-only branch needs hardware testing.
+
 Dependency revisions are recorded in [the dependency lock](config/dependencies-m1.json). The [Linux](docs/qa/m1-linux-protocol.md) and [Windows](docs/qa/m1-windows-protocol.md) protocols document the initial reproducible toolchain and prototype; they describe the initial toolchain setup.
 
 These initial checks do not build the game:
@@ -137,6 +139,8 @@ The areas that required the most investigation and repeated validation were:
 
 I use **OpenAI Codex** to assist with research, reverse-engineering analysis, code implementation, debugging, tests, builds, packaging, and documentation. I direct that work, contribute code reviews and ideas for implementation, evaluate the game's behavior through hands-on testing, and decide which changes and releases to accept.
 
+[OmskInfo](https://github.com/OmskInfo) used Claude Code for the [original macOS port](https://github.com/djultra64/Blocksphere/pull/2) and tested it on Intel and Apple Silicon. The revised integration and build tools were prepared with OpenAI Codex.
+
 The original game and the upstream tools remain the work of their respective creators, credited below.
 
 ## Credits and attribution
@@ -163,6 +167,7 @@ All original game material and associated names and trademarks remain with their
 
 Credit extends to all authors and contributors of the following components recorded in the dependency/license inventory, including platform-specific, tooling, and sample dependencies. Listing a component here does not mean every platform links or ships it.
 
+- **[sse2neon](https://github.com/DLTcollab/sse2neon)** by the SSE2NEON contributors provides ARM vector compatibility through N64ModernRuntime (MIT).
 - **ELFIO** — Serge Lamikhov-Center; **{fmt}** — Victor Zverovich and contributors; **Rabbitizer** — Decompollaborate; **SLJIT** — Zoltan Herczeg; **toml++** — Mark Gillard.
 - **miniz** — Rich Geldreich, Tenacious Software, RAD Game Tools, Valve Software, and contributors; **o1heap** — Pavel Kirienko; **xxHash** — Yann Collet and contributors; **Zstandard** — Meta Platforms and contributors.
 - **SDL2 / SDL2_net** — Sam Lantinga and contributors; **nlohmann/json** — Niels Lohmann and contributors.
