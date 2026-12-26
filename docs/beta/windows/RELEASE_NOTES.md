@@ -1,6 +1,10 @@
-# Blocksphere 1.3.1 — Windows x86-64
+# Blocksphere 1.3.2 — Windows x86-64
 
-RecompLauncher can now identify Casual RetroAchievements support. Open **Options > Settings > RetroAchievements** in Blocksphere to connect. Achievements earned here go directly to RetroAchievements and remain separate from Recomp Achievements.
+## Straight to Game
+
+After Easy Setup, press **Play** in RecompLauncher to go directly into Blocksphere. The game uses your imported ROM without opening another launcher window.
+
+Open **Options > Settings > RetroAchievements** in Blocksphere to connect. Achievements earned here go directly to RetroAchievements and remain separate from Recomp Achievements.
 
 Powered by RetroAchievements (retroachievements.org)
 

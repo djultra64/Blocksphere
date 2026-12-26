@@ -28,9 +28,13 @@ I set the project's direction, define its requirements, choose priorities, and m
 
 AI is one of the tools I use throughout this process. The goal is to learn through investigation, experimentation, and iteration, and to build something I can understand and keep improving.
 
-**Blocksphere 1.3.1 is available for Linux, Windows and macOS (experimental).** [Download Blocksphere](https://github.com/djultra64/Blocksphere/releases/latest). Share bug reports and suggestions through [GitHub Issues](https://github.com/djultra64/Blocksphere/issues).
+**Blocksphere 1.3.2 is available for Linux, Windows and macOS (experimental).** [Download Blocksphere](https://github.com/djultra64/Blocksphere/releases/latest). Share bug reports and suggestions through [GitHub Issues](https://github.com/djultra64/Blocksphere/issues).
 
 **How to play:** you need your own unmodified **Tetrisphere USA ROM (NTPE, revision 0)** as `.z64`, `.v64`, `.n64` or `.zip`. Install Blocksphere from [RecompLauncher](https://recomplauncher.com/game/blocksphere) and drop the ROM on its setup screen, or extract a release and pick the ROM when the game asks for it.
+
+## What's new in 1.3.2
+
+RecompLauncher now recognizes **Straight to Game**. After Easy Setup, press **Play** in RecompLauncher to go directly into Blocksphere. The game uses your imported ROM without opening another launcher window.
 
 ## What's new in 1.3.1
 
@@ -146,7 +150,7 @@ python3 tools/rom/validate.py /path/to/Tetrisphere.zip
 
 Original ROM data and generated game code remain private. See [release source and build prerequisites](docs/RELEASE_SOURCE.md) for the source bundle, pinned dependencies, and required private inputs.
 
-See [the 1.3.1 release notes](docs/RELEASE_NOTES_1.3.1.md) for the latest changes.
+See [the 1.3.2 release notes](docs/RELEASE_NOTES_1.3.2.md) for the latest changes.
 
 ## Faced challenges
 

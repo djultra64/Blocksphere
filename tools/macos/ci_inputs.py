@@ -14,8 +14,8 @@ import re
 import subprocess
 
 REPO = "djultra64/Blocksphere"
-ENV = "macos-build-131"
-BRANCH = "build/macos-1.3.1"
+ENV = "macos-build-132"
+BRANCH = "build/macos-1.3.2"
 PARTS = 56
 AUDIO_SHA = "f2a204730f0ba68454b7cdee4613d34b03326f57bffedd56f888019f600d1417"
 

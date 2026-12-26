@@ -9,13 +9,13 @@ needs testing on both architectures. Mojave is below the deployment target.
 
 ## Play from the download
 
-1. Download the matching [macOS ZIP](https://github.com/djultra64/Blocksphere/releases/tag/v1.3.1). Extract the app and move it to Applications.
+1. Download the matching [macOS ZIP](https://github.com/djultra64/Blocksphere/releases/tag/v1.3.2). Extract the app and move it to Applications.
 2. Open Blocksphere. Select your own unmodified Tetrisphere US NTPE revision 0 ROM when asked. Existing personal builds can keep their ROM in ~/Library/Application Support/Blocksphere/tetrisphere-us.z64.
 3. Open **Options > Settings > RetroAchievements** for Casual mode. Sign in with the keyboard. **Remember** stores a token in Keychain when available. **Sign Out** removes it.
 
 Powered by RetroAchievements (retroachievements.org)
 
-RecompLauncher can use the adjacent manifest to start the app with its own data folder and pass setup arguments. For a standalone update keep your Application Support folder. Keep a backup of your saves.
+After Easy Setup, press **Play** in RecompLauncher to go directly into Blocksphere. The game uses your imported ROM without opening another launcher window. Keep the adjacent `recomplauncher.json` with the app for launcher installations. For a standalone update keep your Application Support folder. Keep a backup of your saves.
 
 ## Build locally from source
 
@@ -24,7 +24,7 @@ CMake 3.20 or later, Ninja and Python 3.11 or later on your PATH. The original
 Intel build used Xcode 13.2.1 on Big Sur. Open Xcode once to finish setup.
 If the Metal check fails, install the Metal toolchain in Xcode.
 
-1. Download the **Source code (zip)** from [the release](https://github.com/djultra64/Blocksphere/releases/tag/v1.3.1) and extract it in a writable folder.
+1. Download the **Source code (zip)** from [the release](https://github.com/djultra64/Blocksphere/releases/tag/v1.3.2) and extract it in a writable folder.
 2. Open Terminal in that folder and run `bash "Build Blocksphere.command"`. Select your own uncompressed, big-endian Tetrisphere US NTPE revision 0 `.z64` ROM. The script verifies the ROM, downloads and verifies SDL2, builds the pinned dependencies and reveals your personal `Blocksphere.app` in Finder.
 3. Open the app. For Casual achievements go to **Options > Settings > RetroAchievements**. Type your credentials with the keyboard and press Enter after each field. **Remember** stores your login token in Keychain when available. Use **Sign Out** to remove it.
 
@@ -37,7 +37,7 @@ xcrun -sdk macosx metal --version
 cmake --version
 ninja --version
 python3 --version
-git clone --branch v1.3.1 --single-branch https://github.com/djultra64/Blocksphere.git Blocksphere-mac
+git clone --branch v1.3.2 --single-branch https://github.com/djultra64/Blocksphere.git Blocksphere-mac
 cd Blocksphere-mac
 mkdir -p .local/macos .local/m0
 ```
