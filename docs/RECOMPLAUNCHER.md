@@ -14,7 +14,7 @@ the repository is never read by the launcher, so never add it to an archive by h
 | --- | --- |
 | `inputs` | One `game` input: `.z64`, `.v64`, `.n64` or `.zip`, checked by the cartridge game code `NTPE` (Verified Copies). |
 | `prepare` | `tetrisphere --prepare --game={input:game}` imports the ROM into `{data}` without a window. `done` is the imported ROM and `keeps_copy` is set, so the player can delete their copy afterwards. |
-| `start` | The game executable with no arguments; it plays from the imported ROM. |
+| `start` | After Easy Setup, Play starts the game from the imported ROM without an intermediate launcher window. `"opens": "game"` declares [Straight to Game](https://github.com/elripalda/RecompLauncher/blob/main/docs/DEVELOPERS.md#opens-what-play-opens). |
 | `saves` | `{data}/tetrisphere-us-rev0.eep` (progress) and `{data}/settings.dat` (settings). |
 | `folders`, `actions` | `game` (imported ROM), `logs` (`{data}/diagnostics`) and `data`, with Open Data Folder and Open Logs Folder buttons. |
 | `settings` | Window mode, MSAA, picture scaling and texture filtering, passed as command-line options (`"in": "args"`). Each has a "Game's option" choice that keeps the in-game setting. |

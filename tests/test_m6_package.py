@@ -157,6 +157,7 @@ class PackageM6Tests(unittest.TestCase):
         manifest = json.loads(shipped)
         self.assertEqual(manifest["format"], 1)
         self.assertIs(manifest["retroachievements"], True)
+        self.assertEqual(manifest["start"].get("opens"), "game")
         for stage in ("prepare", "start"):
             self.assertIn("Blocksphere.app", manifest[stage]["program"])
         self.assertNotIn("game", manifest)
