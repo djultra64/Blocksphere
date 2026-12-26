@@ -18,3 +18,4 @@ core
 core.*
 generated/
 /build/
+.DS_Store
