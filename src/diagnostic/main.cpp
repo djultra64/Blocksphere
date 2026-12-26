@@ -1,3 +1,4 @@
+#include "tetrisphere/achievements.h"
 #include "funcs.h"
 #include "tetrisphere/runtime.h"
 #include "tetrisphere/run_identity.h"
@@ -287,6 +288,7 @@ int main(int argc, char** argv) {
     tetrisphere::set_runtime_rom(rom);
 #ifdef TETRISPHERE_LINUX_DEMO
     tetrisphere::initialize_linux_platform(rdram.data(), validated_sha256.c_str(), run_options);
+    tetrisphere::achievements::initialize(rom, rdram.data());
 #endif
     recomp_context context{};
     context.f_odd = &context.f0.u32h;

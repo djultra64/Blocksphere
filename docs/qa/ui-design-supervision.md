@@ -416,3 +416,25 @@ The launcher visual review used English on both platforms, with the
 virtual Nintendo and offline scenarios exercised on Linux. Physical
 controllers and a Windows Steam write remain outside this evidence.
 Screenshots and test account data remain in private QA storage.
+
+## RetroAchievements in Settings
+
+The design supervisor kept Controls in its existing Options slot and used
+the fifth slot for a Settings hub. Graphics and RetroAchievements share the
+original centered menu canvas, animated background, half-scale point-sampled
+lettering, cyan headings, ivory labels and an amber pointer with corner
+brackets. Field entry uses a visible caret, password dots and keyboard edit
+prompts. Navigation uses the existing action bindings and device family.
+A timed pixel trophy sits in the upper right during an unlock.
+
+The supervisor reviewed native Windows captures in Spanish at 4:3 and
+English at 16:9, using an offline test service and keyboard navigation.
+The first review accepted the hub and login, including active field and
+masked states. The list review led to localized counters, explicit paging
+hints, a clearer Spanish sign-out label, an ellipsis for truncated titles,
+and a paging limit that keeps Sign Out out of horizontal navigation. Long
+usernames show their trailing characters during editing.
+
+The supervisor accepted the corrected list, final page, separate sign-out
+focus, masked entry and trophy in both aspect ratios. Live accounts and
+physical controller validation remain open. Native captures are private.

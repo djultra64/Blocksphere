@@ -1,6 +1,6 @@
-# Blocksphere 1.2.3 — Linux x86-64
+# Blocksphere 1.3.0 — Linux x86-64
 
-This build requires your own **Tetrisphere US NTPE rev0** ROM. It does not contain a ROM, original game assets, saves, or captured media. You need glibc 2.35 or newer (for example Ubuntu 22.04, Steam Deck, or any newer distribution), D-Bus, and a working Vulkan driver. SDL2 is included.
+This build requires your own **Tetrisphere US NTPE rev0** ROM. It does not contain a ROM, original game assets, saves, or captured media. You need glibc 2.35 or newer (for example Ubuntu 22.04, Steam Deck, or any newer distribution), D-Bus, libcurl, libsecret, and a working Vulkan driver. SDL2 is included.
 
 ## Install and launch
 
@@ -10,7 +10,13 @@ The package root contains the game, `tetrisphere-config`, `recomplauncher.json` 
 
 New installations start in widescreen (16:9); previously saved aspect settings are preserved. Run the game from the package root.
 
-Open **Options → Graphics** to configure resolution, aspect ratio, refresh, window mode, MSAA and filtering. Open **Options → Controls** to remap actions and select the controller family. Use Apply to save control edits. Restart the game when a setting requests it.
+Open **Options → Settings → Graphics** to configure resolution, aspect ratio, refresh, window mode, MSAA and filtering. Open **Options → Controls** to remap actions and select the controller family. Use Apply to save control edits. Restart the game when a setting requests it.
+
+## RetroAchievements
+
+Choose **Options > Settings > RetroAchievements** to play in Casual mode. Select each field, type with the keyboard and press Enter to finish or Esc to cancel. Select **Sign In**. The game sends the hash of your validated ROM to identify the set. Leave the account signed out for offline play.
+
+**Remember** saves your username and login token in Secret Service when available. Your password is never saved. Up and Down browse achievements. Left and Right change pages. Press Up from the first entry for **Sign Out**. Report problems to the [Blocksphere tracker](https://github.com/djultra64/Blocksphere/issues) without sharing your account details.
 
 ## RecompLauncher
 

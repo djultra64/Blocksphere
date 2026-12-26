@@ -1,27 +1,33 @@
 # Build Blocksphere on macOS
 
-This experimental branch builds a native game for **Intel or Apple Silicon**
-using RT64 and Metal. Build on the Mac you plan to use. The target is
-macOS 11 or later. There is no Mac release download.
+**Experimental support for Intel and Apple Silicon requires more extensive testing on real Mac hardware.** Blocksphere 1.3.0 ships a build kit. It uses Metal and targets macOS 11 or later. You build the application locally on your Mac.
 
 [OmskInfo](https://github.com/djultra64/Blocksphere/pull/2) reported playing
 the original port on an Intel MacBook Pro (Iris Plus, Big Sur) and an M5 Pro
-MacBook Pro. The modes played were unspecified. This revised branch still
+MacBook Pro. The modes played were unspecified. The integrated release still
 needs testing on both architectures. Mojave is below the deployment target.
 
-## Prepare a fresh checkout
+## Build from the download
 
 Use a native Terminal session with full Xcode, the Metal compiler, Git,
 CMake 3.20 or later, Ninja and Python 3.11 or later on your PATH. The original
 Intel build used Xcode 13.2.1 on Big Sur. Open Xcode once to finish setup.
 If the Metal check fails, install the Metal toolchain in Xcode.
 
+1. Download **Blocksphere-v1.3.0-macOS-Build-Kit.zip** from [the release](https://github.com/djultra64/Blocksphere/releases/tag/v1.3.0) and extract it in a writable folder.
+2. Open Terminal in that folder and run `bash "Build Blocksphere.command"`. Select your own uncompressed, big-endian Tetrisphere US NTPE revision 0 `.z64` ROM. The script verifies the ROM, downloads and verifies SDL2, builds the pinned dependencies and reveals your personal `Blocksphere.app` in Finder.
+3. Open the app. For Casual achievements go to **Options > Settings > RetroAchievements**. Type your credentials with the keyboard and press Enter after each field. **Remember** stores your login token in Keychain when available. Use **Sign Out** to remove it.
+
+The app uses the standard data folder described below. Back it up before testing. Keep your ROM, generated files and app private. For an update, extract the new kit into a fresh folder and repeat the steps. The script refuses to replace an existing app.
+
+## Manual build from Git
+
 ```sh
 xcrun -sdk macosx metal --version
 cmake --version
 ninja --version
 python3 --version
-git clone --branch macos-testing --single-branch https://github.com/djultra64/Blocksphere.git Blocksphere-mac
+git clone --branch v1.3.0 --single-branch https://github.com/djultra64/Blocksphere.git Blocksphere-mac
 cd Blocksphere-mac
 mkdir -p .local/macos .local/m0
 ```
@@ -51,16 +57,16 @@ the build if memory is limited.
 The terminal build keeps its own saves and settings in
 `.local/m1/build-macos/data`. Use the arrow keys to move, Z to confirm or
 drop, X to cancel or slide, A for magic and Enter to pause. Use `--fullscreen` or
-`--windowed` to override the window mode for a single run. See [Controls](../README.md#controls) for gamepads. This branch
+`--windowed` to override the window mode for a single run. See [Controls](../README.md#controls) for gamepads. This build
 uses the in-game bindings and ignores the fork's `input.ini`.
 
-For updates on this branch, run `git pull --ff-only` and repeat
+For a later release, use its tag in a fresh clone and repeat
 `bash tools/macos/build.sh`. The script reuses the generated game code.
 If generation was interrupted or the generation inputs change, move both
 `.local/m1/macos-generated` and `.local/m1/macos-generated-manifest.json`
 aside before rebuilding. Keep the data directory.
 
-## Optional personal app
+## Optional personal app for a manual build
 
 ```sh
 bash tools/macos/make_app_bundle.sh
@@ -80,8 +86,8 @@ build for a separate profile. The app log is
 
 ## What to report
 
-Please reply on [PR #2](https://github.com/djultra64/Blocksphere/pull/2)
-with `git rev-parse --short HEAD`, Mac model, chip, macOS and Xcode versions,
+Please open a [Blocksphere issue](https://github.com/djultra64/Blocksphere/issues)
+with the release number or source revision, Mac model, chip, macOS and Xcode versions,
 the modes you tried and the first error if a step failed. For a successful
 build, try Training and a Rescue level transition. Check piece shapes,
 occlusion, fullscreen bars, audio and input prompts. Quit via the game menu

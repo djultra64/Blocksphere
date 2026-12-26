@@ -20,11 +20,11 @@ int main() {
  MEM_W(0x6C,ctx.r29)=4;
  for(auto site:{0x8004E7D0u,0x8004E8E4u,0x8004EAFCu,0x8004EC18u}) {
   ctx.r4=0x800EC9D8;tetrisphere_pc_settings_hook(rdram,&ctx,site);
-  for(unsigned i=0;i<sizeof("GRAPHICS");++i)assert(MEM_BU(i,ctx.r4)=="GRAPHICS"[i]);
+  for(unsigned i=0;i<sizeof("SETTINGS");++i)assert(MEM_BU(i,ctx.r4)=="SETTINGS"[i]);
  }
  for(auto site:{0x8004E8BCu,0x8004E9CCu,0x8004EABCu,0x8004EBF0u,0x8004ED08u,0x8004EE00u}) {
   ctx.r7=0x800EC9D8;tetrisphere_pc_settings_hook(rdram,&ctx,site);
-  for(unsigned i=0;i<sizeof("GRAPHICS");++i)assert(MEM_BU(i,ctx.r7)=="GRAPHICS"[i]);
+  for(unsigned i=0;i<sizeof("SETTINGS");++i)assert(MEM_BU(i,ctx.r7)=="SETTINGS"[i]);
  }
  // Other main selections keep their original incoming row count.
  MEM_H(0,0xFFFFFFFF800E121Cull)=4;ctx.r24=3;
@@ -51,13 +51,13 @@ int main() {
  }
  MEM_H(0,0xFFFFFFFF800E1220ull)=4;MEM_W(0x6C,ctx.r29)=4;ctx.r4=0x800EC9D8;
  tetrisphere_pc_settings_hook(rdram,&ctx,0x8004E7D0u);
- const char label[]="GRAPHICS";
+ const char label[]="SETTINGS";
  for(unsigned i=0;i<sizeof label;++i)assert(MEM_BU(i,ctx.r4)==label[i]);
  assert(MEM_BU(0x47,ctx.r29)==0xCD && MEM_BU(0x53,ctx.r29)==0xCD && MEM_BU(0x54,ctx.r29)==0xCD);
  ctx.r16=3;tetrisphere_pc_settings_hook(rdram,&ctx,0x8004F680u);assert(ctx.r16==6);
  assert(MEM_H(0,0xFFFFFFFF800E1220ull)==4);
  ctx.r14=4;tetrisphere_pc_settings_hook(rdram,&ctx,0x8004CC0Cu);assert(ctx.r14==5);
- assert(pc_settings_active() && pc_settings_snapshot()->rows(ControllerFamily::NintendoSwitch).size()==9);
+ assert(pc_settings_active() && pc_settings_snapshot()->rows(ControllerFamily::NintendoSwitch).size()==3);
  assert(pc_settings_navigation_family()==ControllerFamily::NintendoSwitch);
  pc_settings_device(ControllerFamily::PlayStation);
  assert(pc_settings_navigation_family()==ControllerFamily::PlayStation);
@@ -70,7 +70,7 @@ int main() {
  assert(pc_settings_navigation_family()==ControllerFamily::Keyboard);
  acknowledge_controls_settings(saved);
  MEM_H(0,0xFFFFFFFF800E075Cull)=8; // The original input loop remembers PC selections.
- // Cancel from Bindings returns one level without cancelling original Options.
+ // Back from Settings returns to the original Options screen.
  pc_settings_command(ControlsCommand::Back);tetrisphere_pc_settings_hook(rdram,&ctx,0);
  assert(!pc_settings_active());
  pc_settings_release_guard(false);assert(!pc_settings_blocks_game());
@@ -79,6 +79,7 @@ int main() {
  ctx.r14=4;tetrisphere_pc_settings_hook(rdram,&ctx,0x8004CC0Cu);assert(ctx.r14==5);
  // Staged Graphics edits cross the runtime bridge only on explicit Apply.
  ctx.r16=3;tetrisphere_pc_settings_hook(rdram,&ctx,0x8004F680u);
+ pc_settings_command(ControlsCommand::Activate);
  pc_settings_command(ControlsCommand::Right);
  assert(pc_settings_snapshot()->dirty() && !take_pc_settings_change());
  pc_settings_command(ControlsCommand::Back);
@@ -90,6 +91,9 @@ int main() {
  assert(pc_settings_snapshot()->dirty() && pc_settings_snapshot()->exit_pending());
  pc_settings_command(ControlsCommand::Right);
  pc_settings_command(ControlsCommand::Activate);
+ tetrisphere_pc_settings_hook(rdram,&ctx,0);
+ assert(pc_settings_snapshot()->root());
+ pc_settings_command(ControlsCommand::Back);
  tetrisphere_pc_settings_hook(rdram,&ctx,0);
  assert(!pc_settings_active() && !take_pc_settings_change());
  // Existing Options/Controls enters the dedicated view directly.

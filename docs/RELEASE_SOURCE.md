@@ -1,5 +1,9 @@
 # Release source and build prerequisites
 
+## Blocksphere 1.3.0
+
+The source archive includes the port and pinned dependency sources, including rcheevos 12.5.0. The CMake build uses a verified Git checkout of that SDK. See the [RetroAchievements prerequisites](qa/retroachievements.md) and the [macOS build guide](BUILD_MACOS.md). The separate Mac download is a source build kit for Intel and Apple Silicon. It requires further testing on real Mac hardware. Players supply the game image locally. Generated game code stays private.
+
 ## Blocksphere 1.2.1
 
 The Windows launcher and game retain the native-tested binaries. The Linux

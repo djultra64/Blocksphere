@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(tetrisphere_m1 VERSION 1.2.3 LANGUAGES C CXX)
+project(tetrisphere_m1 VERSION 1.3.0 LANGUAGES C CXX)
 
 # Packaged Linux executables use only an origin-relative runtime path.
 # Suppress CMake's automatic build-tree paths for every other target.
@@ -288,6 +288,11 @@ endif()
 file(SHA256 "${CMAKE_SOURCE_DIR}/config/recomp/symbols.toml" TETRISPHERE_MAP_ID)
 file(SHA256 "${CMAKE_SOURCE_DIR}/config/recomp/tetrisphere.us.rev0.toml" TETRISPHERE_CONFIG_ID)
 set(TETRISPHERE_BUILD_INPUTS
+    cmake/RetroAchievements.cmake
+    src/platform/achievements.cpp
+    src/platform/achievement_services.cpp
+    src/platform/achievement_services.h
+    include/tetrisphere/achievements.h
     CMakeLists.txt
     include/tetrisphere/diagnostics.h
     include/tetrisphere/recomp_support.h
@@ -974,6 +979,7 @@ if(MICROCODE_LIVE_ENABLED OR (APPLE AND BLOCKSPHERE_MACOS_RSPRECOMP))
         target_sources(tetrisphere-m1 PRIVATE src/platform/glibc_sinh.c)
         target_link_options(tetrisphere-m1 PRIVATE "LINKER:--wrap=sinh")
     endif()
+    include(cmake/RetroAchievements.cmake)
     add_dependencies(tetrisphere-m1 controls_sprite_data)
     target_include_directories(tetrisphere-m1 PRIVATE "${CMAKE_BINARY_DIR}")
     target_compile_definitions(tetrisphere-m1 PRIVATE

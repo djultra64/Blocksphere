@@ -46,7 +46,7 @@ bool PCSettingsMenu::restart_required(int field) const {
 }
 
 std::vector<std::string> PCSettingsMenu::rows(ControllerFamily) const {
-    if (page_ == Page::Root) return {"GRAPHICS", "CONTROLS", "BACK"};
+    if (page_ == Page::Root) return {"GRAPHICS", "RETROACHIEVEMENTS", "BACK"};
     if (page_ == Page::Closed) return {};
     std::vector<std::string> result{
         "RESOLUTION", "ASPECT", "FRAME RATE", "WINDOW", "MSAA",
@@ -136,7 +136,7 @@ void PCSettingsMenu::select(int row) {
             focused_ = 0;
         } else if (row == 1) {
             focused_ = row;
-            controls_request_ = true;
+            achievements_request_ = true;
         } else if (row == 2) {
             back();
         }

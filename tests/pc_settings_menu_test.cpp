@@ -95,7 +95,7 @@ int main() {
     assert(navigation.closed() && !navigation.take_change());
     PCSettingsMenu controls(original);
     controls.select(1);
-    assert(controls.take_controls_request() && !controls.take_controls_request());
+    assert(controls.take_achievements_request() && !controls.take_achievements_request());
 
     Settings stale;
     stale.bindings.confirm = PhysicalButton::West;

@@ -1,20 +1,8 @@
-# Blocksphere 1.2.3 — Windows x86-64
+# Blocksphere 1.3.0 — Windows x86-64
 
-- Fixed a freeze that could leave the screen black after finishing a level on some PCs. The game
-  kept running and reading the controller, but the next screen never appeared.
-- The game log now records when saving progress or switching the audio output takes unusually
-  long, which helps with bug reports.
-
-Also in this download, from 1.2.2:
-
-- Play from [RecompLauncher](https://recomplauncher.com): drop your ROM on its setup screen, and
-  it is checked, imported once and backed up with your progress and settings. Big Picture mode
-  starts the game full screen.
-- Extract and play: this download contains the game itself, ready to run. No installer and no
-  Visual C++ Redistributable are needed; the runtime files are included in `lib/`.
-- Paths with accented letters, such as a `Juegos José` folder, work.
-- The game keeps logs for its last ten runs in `data\diagnostics\`. Attach the newest one to bug
-  reports.
+- Added optional RetroAchievements sign-in and Casual achievements for Tetrisphere. Open **Options > Settings > RetroAchievements** to connect, browse progress and sign out.
+- A trophy appears when you earn an achievement. Use **Remember** to keep your login token in the system credential store.
+- Graphics moved to **Options > Settings > Graphics**. Controls remains available directly from Options.
 
 Bring your own Tetrisphere US NTPE revision 0 ROM. Extract the ZIP and open `tetrisphere.exe`.
 To keep your progress from an earlier version, copy its `data` folder into the new game folder

@@ -1,5 +1,6 @@
 #include "tetrisphere/controls_view.h"
 #include "tetrisphere/menu_language.h"
+#include "tetrisphere/achievements.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -62,7 +63,7 @@ void page_frame(ControlsScene& s,const char* title) {
   line(s,{a.x+1,a.y+1},{b.x+1,b.y+1},teal);line(s,a,b,ivory);
  }
  line(s,{28,44},{292,44},teal);line(s,{28,195},{292,195},teal);
- text(s,31,30,local(title),cyan,0,100);
+ text(s,31,30,local(title),cyan,0,190);
 }
 void footer_action(ControlsScene& s,int x,int width,std::string_view label,bool selected,
                    const ControlsTextMeasure& measure={}) {
@@ -143,8 +144,129 @@ ControlsScene compose_controls_view(const ControlsEditor& e,ControllerFamily nav
  text(s,206,223,upper(logical_action_label(navigation_family,applied,LogicalAction::Cancel))+" "+local("BACK"),yellow,0,92,500);
  return s;
 }
+namespace {
+// The guest font has a limited alphabet and a 64-byte scratch string.
+std::string atlas(std::string_view value) {
+ std::string result;
+ for(unsigned char c:value) {
+  if(c>='a' && c<='z') c-=32;
+  if((c>='A' && c<='Z') || (c>='0' && c<='9')) result+=char(c);
+  else if(!result.empty() && result.back()!=' ') result+=' ';
+ }
+ if(!result.empty() && result.back()==' ') result.pop_back();
+ return result;
+}
+ControlsScene settings_page(const PCSettingsMenu& menu,ControllerFamily family,
+                            const ControlsTextMeasure& measure,const achievements::Panel& panel) {
+ ControlsScene s;
+ page_frame(s,panel.active ? "RETROACHIEVEMENTS":"SETTINGS");
+ const auto width=[&](std::string_view v){return measure ? measure(v):int(v.size())*7;};
+ auto fit=[&](std::string v,int limit) {
+  if(v.size()>63)v.resize(63);
+  while(!v.empty() && width(v)>limit)v.pop_back();
+  return v;
+ };
+ auto label=[&](int x,int y,std::string v,int max,unsigned color=ivory) {
+  auto display=fit(v,max);
+  if(!display.empty())text(s,x,y,display,color,0,max);
+ };
+ auto row=[&](int i,int y,std::string title) {
+  bool focus=(panel.active ? panel.focus:menu.focused())==i;
+  if(focus) {
+   polygon(s,{{27,y},{32,y+4},{27,y+8}},yellow);
+   brackets(s,35,y-4,290,y+12);
+  }
+  const unsigned color=focus ? white:ivory;
+  if(panel.connected && fit(title,198)!=title) {
+   const auto prefix=fit(title,188);
+   label(42,y,prefix,188,color);
+   const int x=42+(prefix.empty() ? 0:width(prefix));
+   for(int n=0;n<3;++n)rect(s,x+1+n*3,y+6,2,2,color);
+  } else label(42,y,title,panel.active && !panel.connected ? 112:198,color);
+ };
+ if(!panel.active) {
+  const auto rows=menu.rows(family);
+  row(0,83,local(rows[0]));
+  row(1,116,rows[1]);
+  footer_action(s,36,100,"BACK",menu.focused()==2,measure);
+ } else {
+  label(235,30,"CASUAL",59,yellow);
+  if(!panel.connected) {
+   row(0,64,local("USERNAME"));
+   row(1,93,local("PASSWORD"));
+   row(2,122,local("REMEMBER"));
+   row(3,151,local("SIGN IN"));
+   auto user=atlas(panel.username);
+   if(panel.editing && panel.focus==0) {
+    while(!user.empty() && (user.size()>63 || width(user)>115))user.erase(0,1);
+   } else user=fit(user,115);
+   label(161,64,user,115,yellow);
+   const int dots=std::min<unsigned>(panel.password_length,22);
+   for(int i=0;i<dots;++i)rect(s,161+i*5,96,3,3,yellow);
+   for(int i=0;i<2;++i) {
+    const int n=i ? dots*5:user.empty() ? 0:width(user);
+    if(panel.editing && panel.focus==i)rect(s,162+n,63+29*i,2,10,cyan);
+    else if(!n)rect(s,161,72+29*i,112,1,teal);
+   }
+   label(161,122,local(panel.remember ? "ON":"OFF"),108,yellow);
+   if(panel.status.empty() && panel.focus<2)label(35,178,local("KEYBOARD"),242,cyan);
+  } else {
+   const int count=int(panel.entries.size());
+   const int earned=int(std::count_if(panel.entries.begin(),panel.entries.end(),[](auto& e){return e.unlocked;}));
+   label(32,51,atlas(panel.username),117,ivory);
+   label(157,51,local("EARNED")+" "+std::to_string(earned)+" "+local("OF")+" "+std::to_string(count),136,cyan);
+   const int first=std::max(0,std::min(panel.focus,count-1)/4*4);
+   for(int i=first;i<std::min(count,first+4);++i) {
+    const int y=72+(i-first)*18;
+    const auto& entry=panel.entries[i];
+    row(i,y,atlas(entry.title));
+    if(entry.unlocked) {
+     line(s,{246,y+4},{249,y+7},yellow,2);
+     line(s,{249,y+7},{255,y},yellow,2);
+    }
+    label(262,y,std::to_string(entry.points),24,entry.unlocked ? yellow:cyan);
+   }
+   if(panel.focus<count) {
+    std::string desc=atlas(panel.entries[panel.focus].description);
+    for(int y=143;y<=169 && !desc.empty();y+=13) {
+     auto part=fit(desc,250);
+     if(part.empty())break;
+     if(part.size()<desc.size() && desc[part.size()]!=' ') {
+      auto space=part.rfind(' ');
+      if(space!=std::string::npos && space>0)part.resize(space);
+     }
+     label(35,y,part,250,ivory);
+     desc.erase(0,part.size());
+     if(!desc.empty() && desc.front()==' ')desc.erase(0,1);
+    }
+   }
+   footer_action(s,35,119,"SIGN OUT",panel.focus==count,measure);
+   if(count) {
+    auto range=std::to_string(first+1);
+    if(first+1<count)range+=" "+local("TO")+" "+std::to_string(std::min(count,first+4));
+    label(183,200,range,106,cyan);
+   }
+  }
+  if(!panel.status.empty() || panel.busy)
+   label(35,panel.connected ? 182:178,local(panel.busy ? "CONNECTING":panel.status),250,yellow);
+ }
+ const auto prompt=[&](LogicalAction action){return upper(logical_action_label(family,menu.settings().bindings,action));};
+ if(panel.connected && panel.focus<int(panel.entries.size())) {
+  if(panel.entries.size()>4)label(31,222,local("LEFT RIGHT PAGE"),165,yellow);
+ } else if(!panel.busy)label(31,222,panel.editing ? "ENTER "+local("DONE"):prompt(LogicalAction::Confirm)+" "+local("SELECT"),165,yellow);
+ label(201,222,(panel.editing ? "ESC":prompt(LogicalAction::Cancel))+" "+local("BACK"),99,yellow);
+ return s;
+}
+}
 ControlsScene compose_graphics_view(const PCSettingsMenu& menu,ControllerFamily family,
                                    const ControlsTextMeasure& measure) {
+ if(menu.root()) {
+#ifdef TETRISPHERE_LINUX_DEMO
+  return settings_page(menu,family,measure,achievements::snapshot());
+#else
+  return settings_page(menu,family,measure,{});
+#endif
+ }
  ControlsScene s;
  page_frame(s,"GRAPHICS");
  const auto rows=menu.rows(family);

@@ -28,11 +28,12 @@ public:
     bool exit_pending() const { return exit_pending_; }
     bool saving() const {return saving_;}
     const std::string& status() const {return status_;}
+    bool root() const {return page_ == Page::Root;}
     bool closed() const { return page_ == Page::Closed; }
     std::optional<Settings> take_change();
     void update_settings(const Settings& settings);
     int changed_field() const { return pc_graphics_apply_field; }
-    bool take_controls_request() {bool value=controls_request_;controls_request_=false;return value;}
+    bool take_achievements_request() {bool value=achievements_request_;achievements_request_=false;return value;}
 private:
     enum class Page { Root, Graphics, Closed };
     void apply();
@@ -46,7 +47,7 @@ private:
     int previous_focus_ = 0;
     bool exit_pending_ = false;
     std::optional<Settings> change_;
-    bool controls_request_=false;
+    bool achievements_request_=false;
     bool graphics_only_=false;
 };
 }

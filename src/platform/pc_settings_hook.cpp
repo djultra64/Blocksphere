@@ -1,6 +1,7 @@
 #include "tetrisphere/pc_settings_hook.h"
 #include "tetrisphere/controls_bridge.h"
 #include "tetrisphere/menu_language.h"
+#include "tetrisphere/achievements.h"
 #include <deque>
 #include <memory>
 #include <mutex>
@@ -33,11 +34,23 @@ gpr* menu_label_argument(recomp_context& ctx, std::uint32_t site) {
   return nullptr;
  }
 }
+void open_requested_page() {
+#ifdef TETRISPHERE_LINUX_DEMO
+ if(menu && menu->take_achievements_request()) tetrisphere::achievements::open();
+#endif
+}
+void dismiss() {
+#ifdef TETRISPHERE_LINUX_DEMO
+ if(menu) tetrisphere::achievements::close();
+#endif
+ menu.reset();
+ active.store(false);
+}
 void after_navigation(std::uint8_t* rdram) {
- if(menu && menu->closed()) {menu.reset();active.store(false);MEM_H(0,0xFFFFFFFF800E1220ull)=4;MEM_H(0,0xFFFFFFFF800E075Cull)=4;}
+ if(menu && menu->closed()) {dismiss();MEM_H(0,0xFFFFFFFF800E1220ull)=4;MEM_H(0,0xFFFFFFFF800E075Cull)=4;}
  else if(!menu) MEM_H(0,0xFFFFFFFF800E1220ull)=0;
  if(menu) {
-  if(menu->take_controls_request())tetrisphere::open_controls_editor(saved,family());
+  open_requested_page();
   if(auto change=menu->take_change()) {
    pending.push_back({*change,menu->changed_field()});
   }
@@ -66,12 +79,15 @@ ControllerFamily pc_settings_navigation_family() {
 void pc_settings_release_guard(bool held) {std::lock_guard lock(pending_mutex);if(!active.load() && !held)blocked.store(false);}
 void pc_settings_command(ControlsCommand command) {
  std::lock_guard lock(pending_mutex);if(!menu)return;
+#ifdef TETRISPHERE_LINUX_DEMO
+ if(achievements::command(command))return;
+#endif
  switch(command) {
  case ControlsCommand::Previous:menu->move(-1);break;
  case ControlsCommand::Next:menu->move(1);break;
  case ControlsCommand::Left:menu->adjust(-1);break;
  case ControlsCommand::Right:menu->adjust(1);break;
- case ControlsCommand::Activate:menu->select(menu->focused());break;
+ case ControlsCommand::Activate:menu->select(menu->focused());open_requested_page();break;
  case ControlsCommand::Back:menu->back();break;
  case ControlsCommand::Disconnect:break;
  }
@@ -95,17 +111,17 @@ extern "C" void tetrisphere_pc_settings_hook(std::uint8_t* rdram,recomp_context*
   const bool options_visible = options_root &&
       (options(rdram) || MEM_W(0,0xFFFFFFFF800E1218ull) >= 0);
   const auto label = options_visible && MEM_W(0x6C, ctx->r29) == 4
-      ? tetrisphere::menu_translation("GRAPHICS")
+      ? tetrisphere::menu_translation("SETTINGS")
       : tetrisphere::native_menu_translation(static_cast<std::uint32_t>(*argument));
   if (!label.empty() && label.size() <= 10) *argument = text(rdram, ctx, label);
   return;
  }
- if(!options_root) {menu.reset();active.store(false);return;}
+ if(!options_root) {dismiss();return;}
  const auto count=5;
  if(site==0x8004CC0Cu) {ctx->r14=count;return;}
  if(site==0x8004F38Cu) {ctx->r10=count;return;}
  if(site==0x8004F224u) {ctx->r24=count;return;}
- if(!options(rdram)) {menu.reset();active.store(false);return;}
+ if(!options(rdram)) {dismiss();return;}
  switch(site) {
  case 0x8004F408u:
   if(menu && MEM_W(0,0xFFFFFFFF800E1218ull)<0 && (MEM_W(0,0xFFFFFFFF800DFD98ull)&0x4000)) {
@@ -116,7 +132,7 @@ extern "C" void tetrisphere_pc_settings_hook(std::uint8_t* rdram,recomp_context*
    tetrisphere::open_controls_editor(saved,family());ctx->r16=6;return;
   }
   if(menu || MEM_H(0,0xFFFFFFFF800E1220ull)==4) {
-   if(!menu) {menu=std::make_unique<tetrisphere::PCSettingsMenu>(saved,true);navigation_family.store(family());active.store(true);blocked.store(true);}
+   if(!menu) {menu=std::make_unique<tetrisphere::PCSettingsMenu>(saved);navigation_family.store(family());active.store(true);blocked.store(true);}
    else menu->select(MEM_H(0,0xFFFFFFFF800E1220ull));
    after_navigation(rdram);ctx->r16=6; // Skip all original submenu dispatches.
   }return;

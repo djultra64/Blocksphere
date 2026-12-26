@@ -12,7 +12,7 @@
 
 A Nintendo 64 Tetrisphere recompilation.
 
-A community PC port of **Tetrisphere** for Linux and Windows x86-64, built through static recompilation with N64Recomp, N64ModernRuntime, RSPRecomp, and RT64.
+A community port of **Tetrisphere** for Linux and Windows x86-64, with experimental macOS support for Intel and Apple Silicon, built through static recompilation with N64Recomp, N64ModernRuntime, RSPRecomp, and RT64.
 
 
 
@@ -28,9 +28,14 @@ I set the project's direction, define its requirements, choose priorities, and m
 
 AI is one of the tools I use throughout this process. The goal is to learn through investigation, experimentation, and iteration, and to build something I can understand and keep improving.
 
-**Blocksphere 1.2.3 is available for Linux and Windows.** [Download Blocksphere](https://github.com/djultra64/Blocksphere/releases/latest). Share bug reports and suggestions through [GitHub Issues](https://github.com/djultra64/Blocksphere/issues).
+**Blocksphere 1.3.0 is available for Linux and Windows, with an experimental macOS build kit.** [Download Blocksphere](https://github.com/djultra64/Blocksphere/releases/latest). Share bug reports and suggestions through [GitHub Issues](https://github.com/djultra64/Blocksphere/issues).
 
 **How to play:** you need your own unmodified **Tetrisphere USA ROM (NTPE, revision 0)** as `.z64`, `.v64`, `.n64` or `.zip`. Install Blocksphere from [RecompLauncher](https://recomplauncher.com/game/blocksphere) and drop the ROM on its setup screen, or extract a release and pick the ROM when the game asks for it.
+
+## What's new in 1.3.0
+
+- Sign in under **Options > Settings > RetroAchievements** to earn Casual achievements. Graphics is now under **Options > Settings > Graphics**.
+- **macOS needs more extensive testing on real Mac hardware.** The [experimental build kit](docs/BUILD_MACOS.md) creates a personal app on an Intel or Apple Silicon Mac using Xcode and your own uncompressed US revision 0 `.z64` ROM.
 
 ## What's new in 1.2.3
 
@@ -58,13 +63,15 @@ runs on glibc 2.35 or newer, with a single-file AppImage also available.
 ## Requirements
 
 - An x86-64 PC with a Vulkan-capable graphics driver.
-- On Linux, glibc 2.35 or newer and D-Bus. SDL2 is included.
+- On Linux, glibc 2.35 or newer, D-Bus and libcurl. SDL2 is included. Builds with saved login support also require libsecret.
 - On Windows, Windows 10 version 1903 or newer. The Visual C++ runtime is included.
 - Your own **Tetrisphere US NTPE revision 0** ROM. Other regions, revisions, and modified ROMs are not supported.
 
 No ROM, extracted original game assets, save files, or captured audio are distributed with this project. Do not submit those files in issues or pull requests.
 
 ## Getting started
+
+On macOS, follow the [Mac build kit instructions](docs/BUILD_MACOS.md). The steps below apply to the PC downloads.
 
 1. Extract the entire package and keep its folders and runtime libraries together.
 2. Run `./tetrisphere` on Linux or `tetrisphere.exe` on Windows. On Linux you can also run the single-file AppImage.
@@ -83,7 +90,7 @@ Blocksphere keeps everything it writes (the imported ROM, progress, settings, an
 
 Blocksphere works with [RecompLauncher](https://recomplauncher.com). The launcher checks your ROM, imports it once, starts the game full screen in Big Picture mode, and backs up your progress and settings. Launcher settings (window mode, anti-aliasing, picture scaling, texture filtering) apply when the game starts from the launcher; "Game's option" keeps the in-game setting. Developer details are in [docs/RECOMPLAUNCHER.md](docs/RECOMPLAUNCHER.md).
 
-Open **Options → Graphics** for graphics settings and **Options → Controls** for controller remapping. Use Apply to save control changes. Restart the game when a setting requests it. Run the game's `--help` for options that apply to one launch.
+Open **Options → Settings → Graphics** for graphics settings and **Options → Controls** for controller remapping. Use Apply to save control changes. Restart the game when a setting requests it. Run the game's `--help` for options that apply to one launch.
 
 | Shortcut | Action |
 | --- | --- |
@@ -91,6 +98,14 @@ Open **Options → Graphics** for graphics settings and **Options → Controls**
 | F1 | Open or close the RT64 inspector |
 
 The inspector exposes safe live filtering controls. Its changes apply to the current session; use Options for persistent preferences.
+
+### RetroAchievements
+
+Open **Options > Settings > RetroAchievements**. Play offline by leaving the fields blank. To connect, select each field and type with a keyboard. Press Enter to finish or Esc to cancel. Select **Sign In** to load the existing [Tetrisphere set](https://retroachievements.org/game/10172) in Casual mode. The game identifies your validated ROM locally and sends its RetroAchievements hash. The ROM stays on your PC.
+
+Use Up and Down to browse achievements, Left and Right to skip four entries, and Back to return to Settings. A check mark indicates an earned achievement. A trophy appears during play and the window title briefly shows the achievement name. **Sign Out** is below the last entry. Press Up from the first entry to reach it directly.
+
+**Remember** is off by default. It saves your username and login token in Windows Credential Manager, macOS Keychain or Linux Secret Service when available. The password is never saved. Sign out to remove the saved login. If automatic login fails, turn Remember off to forget the account. Avoid sharing account details or screenshots of the login page. Report integration issues to [Blocksphere](https://github.com/djultra64/Blocksphere/issues).
 
 ## Controls
 
@@ -109,7 +124,8 @@ Saved remapping overrides these defaults. In Options → Controls, choose Auto, 
 
 ## Development
 
-An [experimental macOS build guide](docs/BUILD_MACOS.md) covers Intel and Apple Silicon. This source-only branch needs hardware testing.
+The [macOS build guide](docs/BUILD_MACOS.md) covers Intel and Apple Silicon.
+See the [RetroAchievements build and verification notes](docs/qa/retroachievements.md) for the pinned client, Linux prerequisites and offline checks.
 
 Dependency revisions are recorded in [the dependency lock](config/dependencies-m1.json). The [Linux](docs/qa/m1-linux-protocol.md) and [Windows](docs/qa/m1-windows-protocol.md) protocols document the initial reproducible toolchain and prototype; they describe the initial toolchain setup.
 
@@ -123,7 +139,7 @@ python3 tools/rom/validate.py /path/to/Tetrisphere.zip
 
 Original ROM data and generated game code remain private. See [release source and build prerequisites](docs/RELEASE_SOURCE.md) for the source bundle, pinned dependencies, and required private inputs.
 
-See [the 1.2.3 release notes](docs/RELEASE_NOTES_1.2.3.md) for the latest changes.
+See [the 1.3.0 release notes](docs/RELEASE_NOTES_1.3.0.md) for the latest changes.
 
 ## Faced challenges
 
@@ -164,6 +180,9 @@ All original game material and associated names and trademarks remain with their
 | [Microsoft DirectX Shader Compiler](https://github.com/microsoft/DirectXShaderCompiler) | Microsoft, LLVM/Clang authors, and contributors; shader tooling, including Windows `dxcompiler.dll` and `dxil.dll`. See its [license and component notices](https://github.com/microsoft/DirectXShaderCompiler/blob/main/LICENSE.TXT). |
 
 ### Supporting libraries and upstream components
+
+- [rcheevos v12.5.0](https://github.com/RetroAchievements/rcheevos/tree/v12.5.0) by RetroAchievements.org and contributors, MIT. The [recompilation policy](https://docs.retroachievements.org/general/recomps-and-decomps) and [client integration guide](https://github.com/RetroAchievements/rcheevos/wiki/rc_client-integration) inform this implementation. Achievement titles, descriptions and rules come from the RetroAchievements community.
+- [libcurl](https://curl.se/libcurl/) by Daniel Stenberg and contributors, curl license, and optional [libsecret](https://gitlab.gnome.org/GNOME/libsecret) by GNOME contributors, LGPL, provide network and credential services on Linux.
 
 Credit extends to all authors and contributors of the following components recorded in the dependency/license inventory, including platform-specific, tooling, and sample dependencies. Listing a component here does not mean every platform links or ships it.
 

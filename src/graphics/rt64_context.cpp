@@ -18,6 +18,8 @@
 #endif
 
 #include "hle/rt64_application.h"
+#include "rhi/rt64_render_hooks.h"
+#include "tetrisphere/achievements.h"
 #include "ultramodern/config.hpp"
 #include "ultramodern/ultramodern.hpp"
 
@@ -214,6 +216,29 @@ ultramodern::renderer::SetupResult setup_result(RT64::Application::SetupResult v
     std::abort();
 }
 
+// Draw outside the guest display list, including during gameplay. Use a
+// fixed pixel grid to preserve the trophy aspect ratio in widescreen.
+void draw_unlock(plume::RenderCommandList* list, plume::RenderFramebuffer* target) {
+    if (achievements::notification().empty()) return;
+    const int w = int(target->getWidth()), h = int(target->getHeight());
+    const int scale = std::min(w / 320, h / 240);
+    if (!scale) return;
+    const int x = w - 27 * scale, y = 4 * scale;
+    auto box = [=](int l, int t, int r, int b) {
+        return plume::RenderRect(x+l*scale, y+t*scale, x+r*scale, y+b*scale);
+    };
+    const auto bg = box(0,0,22,19);
+    list->clearColor(0,{0.025f,0.09f,0.12f},&bg,1);
+    const plume::RenderRect cup[] = {
+        box(6,3,16,9),box(7,9,15,10),box(9,10,13,11),
+        box(10,11,12,14),box(7,14,15,16),box(3,4,6,5),box(16,4,19,5),
+        box(3,5,4,8),box(18,5,19,8),box(4,8,6,9),box(16,8,18,9)
+    };
+    list->clearColor(0,{1.0f,0.69f,0.06f},cup,uint32_t(std::size(cup)));
+    const plume::RenderRect glints[] = {box(7,4,8,8),box(8,4,12,5),box(0,18,22,19)};
+    list->clearColor(0,{1.0f,0.96f,0.79f},glints,uint32_t(std::size(glints)));
+}
+
 class Context final : public ultramodern::renderer::RendererContext {
 public:
     Context(std::uint8_t* rdram, ultramodern::renderer::WindowHandle window,
@@ -260,6 +285,7 @@ public:
         RT64::ApplicationConfiguration config{};
         config.appId = "tetrisphere-m1";
         config.useConfigurationFile = false;
+        RT64::SetRenderHooks(nullptr, draw_unlock, nullptr);
         app_ = std::make_unique<RT64::Application>(core, config);
 #ifdef __APPLE__
         app_->userConfig.graphicsAPI = RT64::UserConfiguration::GraphicsAPI::Metal;

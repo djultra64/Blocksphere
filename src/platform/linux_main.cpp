@@ -10,6 +10,7 @@
 #include "tetrisphere/diagnostic_log.h"
 #include "tetrisphere/host_stall.h"
 #include "tetrisphere/close_game_menu.h"
+#include "tetrisphere/achievements.h"
 
 #include "tetrisphere/rt64_context.h"
 #include "tetrisphere/menu_language.h"
@@ -217,6 +218,7 @@ const char* family_override() {
 }
 
 void poll_input() {
+    achievements::frame(observed_vis.load(std::memory_order_relaxed));
     input_polls.fetch_add(1, std::memory_order_relaxed);
     const auto controllers = controller_ports.snapshot();
     const auto keys = keyboard_state.buttons();
@@ -672,6 +674,7 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
     graphics_shutdown_ready.signal();
     ultramodern::join_event_threads();
     ultramodern::join_thread_cleaner_thread();
+    achievements::shutdown();
     // RT64's event-filter userdata dies with its rendering thread. Controller
     // teardown can emit SDL events, so remove the filter before closing devices.
     SDL_SetEventFilter(nullptr, nullptr);
@@ -785,6 +788,17 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
             }
             if (!applied.empty()) std::fflush(stdout);
         }
+        static const std::string game_title = SDL_GetWindowTitle(window);
+        static std::string last_notice;
+        const auto notice = achievements::notification();
+        if (notice != last_notice) {
+            SDL_SetWindowTitle(window, notice.empty() ? game_title.c_str() : (game_title + " - " + notice).c_str());
+            last_notice = notice;
+        }
+        if (achievements::editing() != bool(SDL_IsTextInputActive())) {
+            if (achievements::editing()) SDL_StartTextInput();
+            else SDL_StopTextInput();
+        }
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_QUIT) {
                 close_game();
@@ -792,6 +806,22 @@ void initialize_linux_platform(std::uint8_t* rdram, const char* rom_sha256,
             if (event.type == SDL_WINDOWEVENT &&
                 event.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
                 window_mode_controller->focus_lost();
+                if (achievements::editing()) achievements::command(ControlsCommand::Back);
+            }
+            if (event.type == SDL_TEXTINPUT) {
+                achievements::type(event.text.text);
+                SDL_memset(event.text.text, 0, sizeof(event.text.text));
+                continue;
+            }
+            if (event.type == SDL_KEYDOWN && achievements::editing()) {
+                switch (event.key.keysym.sym) {
+                case SDLK_BACKSPACE: achievements::erase(); break;
+                case SDLK_RETURN: case SDLK_KP_ENTER:
+                    if (!event.key.repeat) achievements::command(ControlsCommand::Activate);
+                    break;
+                case SDLK_ESCAPE: achievements::command(ControlsCommand::Back); break;
+                }
+                continue;
             }
             const auto before_removal = event.type == SDL_CONTROLLERDEVICEREMOVED
                 ? controller_ports.snapshot()
