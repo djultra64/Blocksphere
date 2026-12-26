@@ -1,0 +1,34 @@
+name: macOS distribution
+on:
+  push:
+    branches: ['build/macos-1.3.1']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    if: github.ref == 'refs/heads/build/macos-1.3.1'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check build tools and platform
+        run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          xcodebuild -version
+          xcrun -sdk macosx -find metal
+          xcrun -sdk macosx metal --version
+          python3 -c 'import tomllib'
+          cmake --version
+          ninja --version
+          python3 -m unittest discover -s tests -p test_macos_port.py
