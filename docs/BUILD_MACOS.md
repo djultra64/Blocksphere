@@ -41,6 +41,14 @@ exactly what the Intel build does:
   out-of-range values (`include/tetrisphere/clang_recomp_func.h`).
   `TETRISPHERE_DEBUG_FCVT=1` logs such conversions.
 
+The arm64 build also compiles a patched copy of ultramodern's `events.cpp`.
+Upstream tells the game that a graphics task's RSP work is finished before
+RT64 has read the display list. On fast Apple Silicon cores the game then
+reused those buffers while RT64 was still reading them, which showed magenta
+garbage and left the game stuck at level ends. The patched copy reports the
+RSP as finished after RT64 has read the display list.
+`TETRISPHERE_EARLY_SP_COMPLETE=1` restores the original order.
+
 `-DTETRISPHERE_RECOMP_EXTRA_FLAGS=...` adds compiler options for the
 recompiled code only, for example `-O1` when investigating a similar problem.
 
