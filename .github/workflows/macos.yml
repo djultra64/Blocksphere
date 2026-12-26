@@ -12,16 +12,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-26
+          - runner: macos-15
             arch: arm64
-          - runner: macos-15-intel
-            arch: x86_64
     runs-on: ${{ matrix.runner }}
     environment: macos-build-132
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          ref: d513434f2ab075121ec992d0184997e7274259b8
           persist-credentials: false
       - name: Check build tools and platform
         run: |
