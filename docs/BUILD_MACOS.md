@@ -1,24 +1,10 @@
-# Build Blocksphere on macOS
-
-**Experimental support for Intel and Apple Silicon requires more extensive testing on real Mac hardware.** Blocksphere uses Metal. Choose the arm64 ZIP for Apple Silicon or the x86_64 ZIP for Intel. Both apps are signed locally for testing and have not been notarized by Apple.
-
-[OmskInfo](https://github.com/djultra64/Blocksphere/pull/2) reported playing
-the original port on an Intel MacBook Pro (Iris Plus, Big Sur) and an M5 Pro
-MacBook Pro. The modes played were unspecified. A local build of the integrated
-1.3.2 source ran Training and advanced from Rescue 1:1 to 1:2 on an M5 Max.
-See the [hardware and test results](qa/macos-apple-silicon.md) for the exact
-scope. The deployment target is macOS 11.0. Testing the downloaded ZIP and
-older systems remains open.
+# Blocksphere on macOS
 
 ## Play from the download
 
-1. Download the matching [macOS ZIP](https://github.com/djultra64/Blocksphere/releases/tag/v1.3.2). Extract the app and move it to Applications.
-2. Open Blocksphere. Select your own unmodified Tetrisphere US NTPE revision 0 ROM when asked. Existing personal builds can keep their ROM in `~/Library/Application Support/Blocksphere/tetrisphere-us.z64`.
-3. Open **Options > Settings > RetroAchievements** for Casual mode. Sign in with the keyboard. **Remember** stores a token in Keychain when available. **Sign Out** removes it.
+Use the [installation and controls guide](beta/macos/README.md) for the ready-to-run app. Choose the `arm64` ZIP for Apple Silicon or the `x86_64` ZIP for Intel. The game uses Metal and targets macOS 11.0 or later. Both apps are ad hoc signed and have not been notarized by Apple.
 
-Powered by RetroAchievements (retroachievements.org)
-
-After Easy Setup, press **Play** in RecompLauncher to go directly into Blocksphere. The game uses your imported ROM without opening another launcher window. Keep the adjacent `recomplauncher.json` with the app for launcher installations. For a standalone update keep your Application Support folder. Keep a backup of your saves.
+See the [release downloads](https://github.com/djultra64/Blocksphere/releases/tag/v1.3.3) for both builds. Only local builds require the developer tools below.
 
 ## Build locally from source
 
@@ -26,7 +12,7 @@ Use a native Terminal session with full Xcode, the Metal compiler, Git,
 CMake 3.20 or later, Ninja and Python 3.11 or later on your PATH. The original
 Intel build used Xcode 13.2.1 on Big Sur. Open Xcode once to finish setup.
 
-For the release, download **Source code (zip)** from [the release](https://github.com/djultra64/Blocksphere/releases/tag/v1.3.2)
+For the release, download **Source code (zip)** from [the release](https://github.com/djultra64/Blocksphere/releases/tag/v1.3.3)
 and extract it in a writable folder. For development, use your checkout.
 Open Terminal in the source folder.
 
@@ -72,7 +58,7 @@ The app uses the standard data folder described below. Back it up before testing
 ## Manual build from Git
 
 ```sh
-git clone --branch v1.3.2 --single-branch https://github.com/djultra64/Blocksphere.git Blocksphere-mac
+git clone --branch v1.3.3 --single-branch https://github.com/djultra64/Blocksphere.git Blocksphere-mac
 cd Blocksphere-mac
 mkdir -p .local/macos .local/m0
 ```
@@ -146,8 +132,10 @@ captures, audio, saves, bundles and full logs private.
 
 ## Build details
 
+See the [Apple Silicon test record](qa/macos-apple-silicon.md) for hardware, software versions and the limits of the contributor tests.
+
 Xcode 13 compatibility edits and Metal fixes apply to build-tree copies.
-The dependency checkouts stay untouched. macOS uses a non-HiDPI Metal view,
+Both the local build and the release jobs use the pinned universal DXC shader compiler. On Intel this avoids a dependency on a private zlib installation. The dependency checkouts stay untouched. macOS uses a non-HiDPI Metal view,
 disables RT64 idle dispatches and uses system controller support by default.
 On arm64, sse2neon supplies the vector operations. The build disables fused
 multiply-add and strict aliasing for the generated game code.

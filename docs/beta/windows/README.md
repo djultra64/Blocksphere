@@ -1,4 +1,4 @@
-# Blocksphere 1.3.2 — Windows x86-64
+# Blocksphere 1.3.3 — Windows x86-64
 
 This build requires your own **Tetrisphere US NTPE rev0** ROM. It does not contain a ROM, original game assets, saves, or captured media. You need a working Vulkan driver.
 
@@ -49,7 +49,7 @@ Magic defaults to the west face button on controllers and A on the keyboard, bes
 
 Run `tetrisphere.exe --help` for all options. For example, use `tetrisphere.exe --fullscreen --msaa4x`. Available options include `--fullscreen`, `--windowed`, `--msaa=off|2x|4x|8x`, `--presentation-filter=nearest|linear|pixel`, and `--texture-filter=linear|three-point`. Presentation filtering affects the final image; texture filtering affects N64 textures. Unsupported MSAA sample counts fall back safely and are reported in diagnostics.
 
-The order of precedence is defaults, saved settings, then options for this run. F11 and Alt+Enter toggle fullscreen without saving the preference. F1 opens or closes the RT64 inspector. Its presentation and texture filter changes last only for the current session. Resolution, aspect, HUD, framebuffer, and MSAA settings are chosen before launch and may require a restart. Inspector controls that could invalidate the 16:9 and HUD fixes are disabled.
+Launch options override saved settings for one run. Use **Options > Settings > Graphics** to save your window mode, or pass `--fullscreen` or `--windowed` for a single session. Some changes require a restart.
 
 See [controls](docs/CONTROLS.md), [troubleshooting](docs/TROUBLESHOOTING.md), [release notes](docs/RELEASE_NOTES.md), and [third-party notices](licenses/THIRD_PARTY_NOTICES.md). [Build information](docs/BUILD.json) identifies this package's source revision; [checksums](docs/SHA256SUMS) cover every distributed file. Do not delete `data/` when replacing the package. The game folder must be writable. After importing a ROM, keep your personal folder private; share the original clean archive instead.
 

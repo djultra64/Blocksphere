@@ -39,7 +39,7 @@
     {
       "id": "window_mode",
       "label": "Window Mode",
-      "help": "With Game's option, Big Picture starts full screen. F11 or Alt+Enter switches while playing.",
+      "help": "With Game's option, Big Picture starts full screen. Set your preferred mode under Options > Settings > Graphics.",
       "group": "Display",
       "in": "args",
       "choices": [

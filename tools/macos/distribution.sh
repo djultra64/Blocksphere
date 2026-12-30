@@ -10,6 +10,8 @@ dest="$RUNNER_TEMP/product"
 export CMAKE_BUILD_PARALLEL_LEVEL=3
 export CMAKE_POLICY_VERSION_MINIMUM=3.5
 python3 tools/build/fetch_dependencies.py --name N64ModernRuntime --name rt64
+# Exercise the patches against the locked checkouts, not just synthetic fixtures.
+python3 -m unittest discover -s tests -p test_macos_port.py -v
 mkdir -p .local/macos "$dest"
 dmg="$RUNNER_TEMP/SDL2.dmg"
 curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' -o "$dmg" \
@@ -28,19 +30,10 @@ cmake -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DTETRISPHERE_GENERATED_DIR="$inputs/functions" \
     -DTETRISPHERE_GENERATION_MANIFEST="$inputs/generation.json" \
     -DBLOCKSPHERE_MACOS_AUDIO_SOURCE="$inputs/audio.c"
-# The legacy x64 DXC depends on a private zlib install name. RT64's pinned
-# universal DXC in the arm64 directory uses system zlib on both architectures.
-# Change only generated Ninja rules, leaving the verified dependency intact.
-dxc="$PWD/.local/deps/rt64/src/contrib/dxc"
-if [[ "$arch" == x86_64 ]]; then
-    sed -i '' -e 's|/dxc/bin/x64/dxc-macos|/dxc/bin/arm64/dxc-macos|g' \
-        -e 's|/dxc/lib/x64:|/dxc/lib/arm64:|g' "$build/build.ninja"
-fi
-lipo "$dxc/bin/arm64/dxc-macos" -verify_arch "$arch"
-DYLD_LIBRARY_PATH="$dxc/lib/arm64" "$dxc/bin/arm64/dxc-macos" --version
+bash tools/macos/prepare_dxc.sh "$build"
 # Never print private compiler input, even if the compiler emits a source excerpt.
 log="$RUNNER_TEMP/compile.log"
-if ! cmake --build "$build" --target tetrisphere-m1 tetrisphere-config achievements_test >"$log" 2>&1; then
+if ! cmake --build "$build" >"$log" 2>&1; then
     python3 - "$log" <<'PY'
 import sys
 from pathlib import Path
@@ -52,14 +45,14 @@ for line in Path(sys.argv[1]).read_text(errors="replace").splitlines():
 PY
     exit 1
 fi
-ctest --test-dir "$build" --output-on-failure -R '^achievements_(offline|restore)$' --no-tests=error
+ctest --test-dir "$build" --output-on-failure --no-tests=error --timeout 180
 bash tools/macos/make_app_bundle.sh --distribution --build "$build" --output "$dest"
 app="$dest/Blocksphere.app"
 game="$app/Contents/MacOS/tetrisphere-m1"
 lipo "$game" -verify_arch "$arch"
 otool -L "$game"
 "$game" --help
-cp docs/BUILD_MACOS.md "$dest/README.md"
+cp docs/beta/macos/README.md "$dest/README.md"
 cp recomplauncher.json "$dest/"
 version=$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' "$build/CMakeCache.txt")
 mkdir -p dist
@@ -68,8 +61,20 @@ archive="$PWD/dist/Blocksphere-v$version-macOS-$arch.zip"
 testdir=$(mktemp -d "$RUNNER_TEMP/check.XXXXXXXX")
 ditto -x -k "$archive" "$testdir"
 codesign --verify --deep --strict "$testdir/Blocksphere.app"
-launcher="$testdir/Blocksphere.app/Contents/MacOS/Blocksphere"
+contents="$testdir/Blocksphere.app/Contents"
+launcher="$contents/MacOS/Blocksphere"
+lipo "$launcher" -verify_arch "$arch"
+lipo "$contents/MacOS/tetrisphere-m1" -verify_arch "$arch"
+test "$(plutil -extract CFBundleShortVersionString raw "$contents/Info.plist")" = "$version"
+test "$(plutil -extract CFBundleVersion raw "$contents/Info.plist")" = "$version"
+cmp assets/controllers/gamecontrollerdb.txt "$contents/Resources/gamecontrollerdb.txt"
+cmp recomplauncher.json "$contents/Resources/recomplauncher.json"
+if LC_ALL=C grep -aFq "$inputs/" "$contents/MacOS/tetrisphere-m1"; then
+    echo "The game binary contains a private build path." >&2
+    exit 1
+fi
 "$launcher" --help
+python3 tests/recomplauncher_setup_test.py "$launcher" "$testdir"
 status=0
 RECOMPLAUNCHER=1 RECOMPLAUNCHER_DATA="$testdir/empty profile" "$launcher" --prepare || status=$?
 test "$status" = 66

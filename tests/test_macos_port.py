@@ -90,8 +90,18 @@ class MacBuildTests(unittest.TestCase):
         self.assertIn("RenderBlend::SRC1_ALPHA", patched)
 
     def test_rejects_changed_events_input(self):
+        before = "                sp_complete();\n                ultramodern::measure_input_latency();\n"
+        send = "                renderer_context->send_dl(&task_action->task);\n"
+        after = "                dp_complete();\n                // TODO hook the parsed event"
+        for source in ("", before + after, before + send + send + after,
+                       send + before + after, before + after + send):
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                patch_ultramodern.patch_events(source)
+        patched = patch_ultramodern.patch_events(before + send + after)
+        self.assertLess(patched.index(send), patched.index("sp_complete();"))
+        self.assertLess(patched.index("sp_complete();"), patched.index("dp_complete();"))
         with self.assertRaises(ValueError):
-            patch_ultramodern.patch_events("")
+            patch_ultramodern.patch_events(patched)
 
     @unittest.skipUnless((ULTRAMODERN / "events.cpp").exists(), "ultramodern unavailable")
     def test_locked_events_source(self):

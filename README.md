@@ -12,7 +12,7 @@
 
 A Nintendo 64 Tetrisphere recompilation.
 
-A community port of **Tetrisphere** for Linux and Windows x86-64, with experimental macOS support for Intel and Apple Silicon, built through static recompilation with N64Recomp, N64ModernRuntime, RSPRecomp, and RT64.
+A community port of **Tetrisphere** for Linux and Windows x86-64, with native macOS support for Intel and Apple Silicon, built through static recompilation with N64Recomp, N64ModernRuntime, RSPRecomp, and RT64.
 
 
 
@@ -28,9 +28,15 @@ I set the project's direction, define its requirements, choose priorities, and m
 
 AI is one of the tools I use throughout this process. The goal is to learn through investigation, experimentation, and iteration, and to build something I can understand and keep improving.
 
-**Blocksphere 1.3.2 is available for Linux, Windows and macOS (experimental).** [Download Blocksphere](https://github.com/djultra64/Blocksphere/releases/latest). Share bug reports and suggestions through [GitHub Issues](https://github.com/djultra64/Blocksphere/issues).
+**Blocksphere 1.3.3 is available for Linux, Windows and macOS.** [Download Blocksphere](https://github.com/djultra64/Blocksphere/releases/latest). Share bug reports and suggestions through [GitHub Issues](https://github.com/djultra64/Blocksphere/issues).
 
 **How to play:** you need your own unmodified **Tetrisphere USA ROM (NTPE, revision 0)** as `.z64`, `.v64`, `.n64` or `.zip`. Install Blocksphere from [RecompLauncher](https://recomplauncher.com/game/blocksphere) and drop the ROM on its setup screen, or extract a release and pick the ROM when the game asks for it.
+
+## What's new in 1.3.3
+
+On Apple Silicon, a graphics timing fix prevents the magenta screen corruption and freeze reported at the end of Rescue levels. Mac builds from source now check the Metal compiler before downloading dependencies.
+
+[Choose the right Mac download](docs/beta/macos/README.md) for your Apple Silicon or Intel Mac. Both apps are ad hoc signed and have not been notarized by Apple.
 
 ## What's new in 1.3.2
 
@@ -39,12 +45,12 @@ RecompLauncher now recognizes **Straight to Game**. After Easy Setup, press **Pl
 ## What's new in 1.3.1
 
 - RecompLauncher can identify Blocksphere's Casual RetroAchievements support. Sign in inside the game. RetroAchievements and Recomp Achievements track progress separately.
-- Download [Blocksphere.app for Mac](docs/BUILD_MACOS.md) for Apple Silicon or Intel. **Both builds need more extensive testing on real Mac hardware.**
+- Download [Blocksphere.app for Mac](docs/BUILD_MACOS.md) for Apple Silicon or Intel.
 
 ## What's new in 1.3.0
 
 - Sign in under **Options > Settings > RetroAchievements** to earn Casual achievements. Graphics is now under **Options > Settings > Graphics**.
-- **macOS needs more extensive testing on real Mac hardware.** The [optional build kit](docs/BUILD_MACOS.md) creates a personal app on an Intel or Apple Silicon Mac using Xcode and your own uncompressed US revision 0 `.z64` ROM.
+- The [optional build kit](docs/BUILD_MACOS.md) creates a personal app on an Intel or Apple Silicon Mac using Xcode and your own uncompressed US revision 0 `.z64` ROM.
 
 ## What's new in 1.2.3
 
@@ -62,7 +68,7 @@ runs on glibc 2.35 or newer, with a single-file AppImage also available.
 
 ## Features
 
-- Native executables with RT64 rendering and recompiled RSP audio. Linux and Windows use Vulkan. Experimental macOS builds use Metal.
+- Native executables with RT64 rendering and recompiled RSP audio. Linux and Windows use Vulkan. macOS uses Metal.
 - Original gameplay and modes, including Rescue, Hide & Seek, Puzzle, Time Trial, Training, and VS, with local two-player support.
 - 4:3 and 16:9 presentation, with game-specific HUD, pause-image, and framebuffer fixes.
 - Saved graphics settings: resolution, aspect ratio, window mode, refresh request, MSAA, presentation filtering, and texture filtering.
@@ -81,7 +87,7 @@ No ROM, extracted original game assets, save files, or captured audio are distri
 
 ## Getting started
 
-On macOS, follow the [Mac installation instructions](docs/BUILD_MACOS.md). The steps below apply to the PC downloads.
+On macOS, follow the [Mac installation instructions](docs/beta/macos/README.md). The steps below apply to the PC downloads.
 
 1. Extract the entire package and keep its folders and runtime libraries together.
 2. Run `./tetrisphere` on Linux or `tetrisphere.exe` on Windows. On Linux you can also run the single-file AppImage.
@@ -147,7 +153,7 @@ python3 tools/rom/validate.py /path/to/Tetrisphere.zip
 
 Original ROM data and generated game code remain private. See [release source and build prerequisites](docs/RELEASE_SOURCE.md) for the source bundle, pinned dependencies, and required private inputs.
 
-See [the 1.3.2 release notes](docs/RELEASE_NOTES_1.3.2.md) for the latest changes.
+See [the 1.3.3 release notes](docs/RELEASE_NOTES_1.3.3.md) for the latest changes.
 
 ## Faced challenges
 
@@ -163,11 +169,16 @@ The areas that required the most investigation and repeated validation were:
 
 I use **OpenAI Codex** to assist with research, reverse-engineering analysis, code implementation, debugging, tests, builds, packaging, and documentation. I direct that work, contribute code reviews and ideas for implementation, evaluate the game's behavior through hands-on testing, and decide which changes and releases to accept.
 
-[OmskInfo](https://github.com/OmskInfo) used Claude Code for the [original macOS port](https://github.com/djultra64/Blocksphere/pull/2) and tested it on Intel and Apple Silicon. The revised integration and build tools were prepared with OpenAI Codex.
+[OmskInfo](https://github.com/OmskInfo) used Claude Code for the [original macOS port](https://github.com/djultra64/Blocksphere/pull/2) and tested it on Intel and Apple Silicon. The [Apple Silicon graphics fix](https://github.com/djultra64/Blocksphere/pull/4) also used Claude Code. [shadowmx](https://github.com/shadowmx) used OpenAI Codex for [Metal checks, SDL test fixes and Apple Silicon validation](https://github.com/djultra64/Blocksphere/pull/3). OpenAI Codex assisted with integration and release tooling.
 
 The original game and the upstream tools remain the work of their respective creators, credited below.
 
 ## Credits and attribution
+
+### Mac contributors
+
+- [OmskInfo](https://github.com/OmskInfo) brought RT64 to Metal on Intel and Apple Silicon, identified the display-list timing issue and tested its fix on an M5 Pro.
+- [shadowmx](https://github.com/shadowmx) improved Metal toolchain checks and SDL test packaging and documented native testing on an M5 Max.
 
 ### Original game
 

@@ -1,4 +1,6 @@
-# Blocksphere 1.3.2 — Linux x86-64
+# Blocksphere 1.3.3 — Linux x86-64
+
+This update keeps your existing controls and save format. The main gameplay fix in 1.3.3 affects Apple Silicon Macs.
 
 ## Straight to Game
 

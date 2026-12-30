@@ -12,7 +12,8 @@ are not distributed.
 
 The collected upstream inventory is ../THIRD_PARTY_NOTICES.md. Additional
 release-specific texts in this folder cover SDL2 2.26.3 (Windows), SDL2 2.30.12
-(Linux), nlohmann/json 3.12.0, and DXC compiler commit
+(Linux), SDL2 2.30.11 (macOS, same license text as 2.30.12),
+nlohmann/json 3.12.0, and DXC compiler commit
 0dc8d9060df41901dbfa5ad7190da03e33d09518 (Windows).
 
 The Windows public package includes dxcompiler.dll and dxil.dll from the

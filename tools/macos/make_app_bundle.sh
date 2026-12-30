@@ -83,8 +83,13 @@ if [ -f "$ICON_SOURCE" ]; then
 fi
 
 if $distribution; then
-    mkdir -p "$APP/Contents/Resources/licenses"
-    cp LICENSE THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/licenses/"
+    notices="$APP/Contents/Resources/licenses"
+    mkdir -p "$notices/controller-db"
+    cp LICENSE THIRD_PARTY_NOTICES.md licenses/JSON-3.12.0-LICENSE.MIT \
+        licenses/rcheevos-12.5.0-LICENSE.txt "$notices/"
+    cp licenses/controller-db/{LICENSE,provenance.json} "$notices/controller-db/"
+    # SDL 2.30.11 and 2.30.12 have byte-identical upstream license texts.
+    cp licenses/SDL2-2.30.12-LICENSE.txt "$notices/SDL2-2.30.11-LICENSE.txt"
     cp recomplauncher.json "$APP/Contents/Resources/"
 fi
 codesign --force --deep --sign - "$APP"

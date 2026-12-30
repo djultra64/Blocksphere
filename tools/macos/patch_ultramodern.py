@@ -2,20 +2,20 @@
 import argparse
 from pathlib import Path
 
-from tools.macos.patch_metal import replace
-
 
 def patch_events(source):
     # Upstream reports the RSP as finished before RT64 reads the display list.
     # On Apple Silicon, Tetrisphere can then reuse those buffers while RT64 is
     # still reading them: magenta garbage and a stuck game at level ends.
     # Report it once RT64 has processed the display list.
-    source = replace(source,
-        "                sp_complete();\n                ultramodern::measure_input_latency();",
-        "                ultramodern::measure_input_latency();")
-    return replace(source,
-        "                dp_complete();\n                // TODO hook the parsed event",
-        "                sp_complete();\n                dp_complete();\n                // TODO hook the parsed event")
+    early = "                sp_complete();\n                ultramodern::measure_input_latency();"
+    send = "                renderer_context->send_dl(&task_action->task);"
+    finish = "                dp_complete();\n                // TODO hook the parsed event"
+    if (any(source.count(marker) != 1 for marker in (early, send, finish))
+            or not source.index(early) < source.index(send) < source.index(finish)):
+        raise ValueError("unexpected ultramodern graphics task sequence")
+    source = source.replace(early, "                ultramodern::measure_input_latency();")
+    return source.replace(finish, "                sp_complete();\n" + finish)
 
 
 def main():

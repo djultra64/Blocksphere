@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(tetrisphere_m1 VERSION 1.3.2 LANGUAGES C CXX)
+project(tetrisphere_m1 VERSION 1.3.3 LANGUAGES C CXX)
 
 # Packaged Linux executables use only an origin-relative runtime path.
 # Suppress CMake's automatic build-tree paths for every other target.
@@ -888,12 +888,17 @@ if(MICROCODE_LIVE_ENABLED OR (APPLE AND (BLOCKSPHERE_MACOS_RSPRECOMP OR BLOCKSPH
     endif()
     set_source_files_properties("${TETRISPHERE_RSP_RECOMP_SOURCE}"
         PROPERTIES LANGUAGE CXX)
+    get_filename_component(TETRISPHERE_RSP_SOURCE_DIRECTORY
+        "${TETRISPHERE_RSP_RECOMP_SOURCE}" DIRECTORY)
     if(MSVC)
-        get_filename_component(TETRISPHERE_RSP_SOURCE_DIRECTORY
-            "${TETRISPHERE_RSP_RECOMP_SOURCE}" DIRECTORY)
         set_property(SOURCE "${TETRISPHERE_RSP_RECOMP_SOURCE}" APPEND
             PROPERTY COMPILE_OPTIONS
             "/pathmap:${TETRISPHERE_RSP_SOURCE_DIRECTORY}=generated/rsp")
+    else()
+        # Keep __FILE__ in generated audio diagnostics independent of the build host.
+        set_property(SOURCE "${TETRISPHERE_RSP_RECOMP_SOURCE}" APPEND
+            PROPERTY COMPILE_OPTIONS "-w"
+            "-ffile-prefix-map=${TETRISPHERE_RSP_SOURCE_DIRECTORY}=generated/rsp")
     endif()
     if(MICROCODE_LIVE_ENABLED)
         add_executable(microcode_live_test
@@ -932,8 +937,6 @@ if(MICROCODE_LIVE_ENABLED OR (APPLE AND (BLOCKSPHERE_MACOS_RSPRECOMP OR BLOCKSPH
         else()
             target_compile_options(microcode_live_test PRIVATE
                 -Wall -Wextra -Wpedantic ${TETRISPHERE_SIMD_FLAGS})
-            set_source_files_properties("${TETRISPHERE_RSP_RECOMP_SOURCE}"
-                PROPERTIES COMPILE_OPTIONS "-w")
         endif()
         add_test(NAME microcode_live
             COMMAND microcode_live_test --live
@@ -1245,8 +1248,6 @@ if(MICROCODE_LIVE_ENABLED OR (APPLE AND (BLOCKSPHERE_MACOS_RSPRECOMP OR BLOCKSPH
                      verify_microcode_inputs)
     if(NOT MSVC)
         target_compile_options(tetrisphere-m1 PRIVATE -Wall -Wextra -Wpedantic ${TETRISPHERE_SIMD_FLAGS})
-        set_source_files_properties("${TETRISPHERE_RSP_RECOMP_SOURCE}"
-            PROPERTIES COMPILE_OPTIONS "-w")
     endif()
     if(WIN32)
         if(NOT MSVC)

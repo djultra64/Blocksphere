@@ -33,4 +33,5 @@ cmake -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DTETRISPHERE_ROM="$rom" -DTETRISPHERE_GENERATED_DIR="$generated/functions" \
     -DTETRISPHERE_GENERATION_MANIFEST="$manifest" \
     -DBLOCKSPHERE_MACOS_RSPRECOMP="$tools/RSPRecomp"
+bash tools/macos/prepare_dxc.sh "$build"
 cmake --build "$build" --target tetrisphere-m1 tetrisphere-config
