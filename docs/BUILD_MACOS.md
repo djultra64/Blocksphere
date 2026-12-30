@@ -151,6 +151,10 @@ The dependency checkouts stay untouched. macOS uses a non-HiDPI Metal view,
 disables RT64 idle dispatches and uses system controller support by default.
 On arm64, sse2neon supplies the vector operations. The build disables fused
 multiply-add and strict aliasing for the generated game code.
+On arm64, ultramodern reports a graphics task's RSP work as finished only
+after RT64 has read the display list. Reporting it earlier let the game reuse
+those buffers while RT64 was still reading them, which caused magenta
+corruption and hangs at level ends on Apple Silicon.
 
 The GitHub distribution jobs build from verified generated inputs in a restricted environment. They receive no ROM or diagnostic captures. The local Mac script uses an explicit ROM-based audio path. It verifies the ROM
 and the exact audio microcode range against the project manifests, then

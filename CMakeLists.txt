@@ -411,7 +411,8 @@ if(APPLE)
         include/tetrisphere/clang_recomp_func.h
         include/tetrisphere/macos_libcxx_prelude.h
         tools/macos/Metal.cmake tools/macos/N64Recomp.cmake
-        tools/macos/patch_metal.py tools/macos/audio_rsp.py)
+        tools/macos/patch_metal.py tools/macos/audio_rsp.py
+        tools/macos/Ultramodern.cmake tools/macos/patch_ultramodern.py)
 endif()
 set(TETRISPHERE_BUILD_INPUT_PATHS "")
 foreach(INPUT IN LISTS TETRISPHERE_BUILD_INPUTS)
@@ -482,6 +483,9 @@ if(MSVC)
     endif()
 endif()
 add_dependencies(ultramodern verify_n64modernruntime)
+if(APPLE AND mac_arch STREQUAL "arm64")
+    include(tools/macos/Ultramodern.cmake)
+endif()
 add_dependencies(tetrisphere_diag verify_n64modernruntime)
 add_dependencies(tetrisphere_diag verify_rt64)
 add_executable(close_game_menu_test tests/close_game_menu_test.cpp
